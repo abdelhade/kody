@@ -24,7 +24,8 @@ try {
         (string) ($_POST['note'] ?? ''),
         is_array($_POST['comp_id'] ?? null) ? $_POST['comp_id'] : [],
         is_array($_POST['comp_qty'] ?? null) ? $_POST['comp_qty'] : [],
-        (int) ($_SESSION['userid'] ?? 0)
+        (int) ($_SESSION['userid'] ?? 0),
+        (int) ($_POST['shift_id'] ?? 0)
     );
     header('Location: ../manufacturing.php?e=' . $saved . '&ok=1');
 } catch (RuntimeException $e) {

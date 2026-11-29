@@ -61,6 +61,8 @@ $make->close();
 
 $fail = null;
 $orderId = 0;
+$shiftOrder = 0;
+$shiftId = 0;
 $purchaseId = 0;
 try {
     $type = InvoiceProcessor::INVOICE_TYPES['PURCHASE'];
@@ -159,6 +161,29 @@ try {
         echo "blocked: {$e->getMessage()}\n";
     }
 
+    $conn->query('UPDATE settings SET mfg_shift_batch = 1');
+    $conn->query("INSERT INTO closed_orders (shift, `user`, `date`) VALUES ('t', 'mfgtest', CURDATE())");
+    $shiftId = (int) $conn->insert_id;
+    if ($shiftId < 1) {
+        throw new RuntimeException('shift insert failed: ' . $conn->error);
+    }
+    $shiftOrder = Manufacturing::save($conn, 0, $storeId, $product, 1, $today, 'شيفت', [$compA, $compB], [2, 0.5], $user, $shiftId);
+    $got = Manufacturing::producedQtyInShift($conn, $product, $shiftId, 0);
+    $batchRow = $conn->query('SELECT batch_no, qty FROM item_batches WHERE order_id = ' . $shiftOrder . ' AND isdeleted = 0')->fetch_assoc();
+    echo "shift qty=$got batch=" . ($batchRow['batch_no'] ?? '') . "\n";
+    if (abs($got - 1) > 0.001 || (string) ($batchRow['batch_no'] ?? '') !== (string) $shiftId) {
+        throw new RuntimeException('shift batch mismatch');
+    }
+    $conn->query('UPDATE settings SET mfg_shift_batch = 0');
+    InvoiceProcessor::hardDelete($conn, $shiftOrder);
+    $conn->query('DELETE FROM item_batches WHERE order_id = ' . $shiftOrder);
+    $conn->query('DELETE FROM closed_orders WHERE id = ' . $shiftId);
+    $a = $qtyOf($conn, $compA, $storeId);
+    $p = $qtyOf($conn, $product, $storeId);
+    if (abs($a - 96) > 0.001 || abs($p - 12) > 0.001) {
+        throw new RuntimeException('shift test did not reverse stock');
+    }
+
     InvoiceProcessor::hardDelete($conn, $orderId);
     $orderId = 0;
     $a = $qtyOf($conn, $compA, $storeId);
@@ -174,6 +199,15 @@ try {
     echo "FAIL $fail\n";
 }
 
+$conn->query('UPDATE settings SET mfg_shift_batch = 0');
+if ($shiftOrder > 0) {
+    $conn->query('DELETE FROM item_batches WHERE order_id = ' . (int) $shiftOrder);
+    $conn->query('DELETE FROM fat_details WHERE pro_id = ' . (int) $shiftOrder . ' OR fatid = ' . (int) $shiftOrder);
+    $conn->query('DELETE FROM ot_head WHERE id = ' . (int) $shiftOrder);
+}
+if ($shiftId > 0) {
+    $conn->query('DELETE FROM closed_orders WHERE id = ' . (int) $shiftId);
+}
 if ($orderId > 0) {
     $conn->query('DELETE FROM fat_details WHERE pro_id = ' . $orderId . ' OR fatid = ' . $orderId);
     $conn->query('DELETE FROM ot_head WHERE id = ' . $orderId);

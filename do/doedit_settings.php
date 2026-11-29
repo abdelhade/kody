@@ -30,6 +30,9 @@ $showclinc = (int)($_POST['showclinc'] ?? 0);
 $showrent = (int)($_POST['showrent'] ?? 0);
 $showcards = (int)($_POST['showcards'] ?? 0);
 $showvisits = (int)($_POST['showvisits'] ?? 0);
+$mfg_shift_batch = (int)($_POST['mfg_shift_batch'] ?? 0) === 1 ? 1 : 0;
+$mfgShiftCol = $conn->query("SHOW COLUMNS FROM settings LIKE 'mfg_shift_batch'");
+$hasMfgShift = $mfgShiftCol && $mfgShiftCol->num_rows > 0;
 $bodycolor = trim($_POST['bodycolor'] ?? 'solarized_white');
 if (!in_array($bodycolor, ['solarized_white', 'monokai', 'tokyo_night'])) {
     $bodycolor = 'solarized_white';
@@ -182,6 +185,7 @@ SET company_name = ?,
     showclinc = ?, 
     showcards = ?,
     showvisits = ?,
+    " . ($hasMfgShift ? "mfg_shift_batch = ?," : "") . "
     def_pos_client = ?, 
     def_pos_store = ?, 
     def_pos_employee = ?, 
@@ -211,36 +215,38 @@ WHERE 1";
 
 $stmt = $conn->prepare($sql);
 
-if ($company_logo !== '') {
-    $stmt->bind_param("sssssiiiisiiiiiiiisiiiddiississssisssss",
-        $companyname, $companyadd, $companytel, $edit_pass, $lang,
-        $acc_rent, $showhr, $showatt, $showpayroll, $bodycolor,
-        $showrent, $showclinc, $showcards, $showvisits, $def_pos_client, $def_pos_store,
-        $def_pos_employee, $def_pos_fund, $pos_type, $pos_has_password, $pos_blind_close,
-        $showpulse, $emp_commission, $user_commission,
-        $receipt_show_logo, $receipt_font_size, $receipt_paper_width,
-        $receipt_footer_text, $receipt_show_client,
-        $receipt_header_text, $receipt_notes_text,
-        $receipt_design_json, $barcode_design_json, $allow_all_accounts,
-        $pos_icon_size_barcode, $pos_icon_size_clothes, $pos_cat_size_tables,
-        $company_logo,
-        $backup_path
-    );
-} else {
-    $stmt->bind_param("sssssiiiisiiiiiiiisiiiddiississssissss",
-        $companyname, $companyadd, $companytel, $edit_pass, $lang,
-        $acc_rent, $showhr, $showatt, $showpayroll, $bodycolor,
-        $showrent, $showclinc, $showcards, $showvisits, $def_pos_client, $def_pos_store,
-        $def_pos_employee, $def_pos_fund, $pos_type, $pos_has_password, $pos_blind_close,
-        $showpulse, $emp_commission, $user_commission,
-        $receipt_show_logo, $receipt_font_size, $receipt_paper_width,
-        $receipt_footer_text, $receipt_show_client,
-        $receipt_header_text, $receipt_notes_text,
-        $receipt_design_json, $barcode_design_json, $allow_all_accounts,
-        $pos_icon_size_barcode, $pos_icon_size_clothes, $pos_cat_size_tables,
-        $backup_path
-    );
+$types = 'sssssiiiisiiii' . ($hasMfgShift ? 'i' : '') . 'iiiisiiiddiississssisss' . ($company_logo !== '' ? 's' : '') . 's';
+$values = [
+    $companyname, $companyadd, $companytel, $edit_pass, $lang,
+    $acc_rent, $showhr, $showatt, $showpayroll, $bodycolor,
+    $showrent, $showclinc, $showcards, $showvisits,
+];
+if ($hasMfgShift) {
+    $values[] = $mfg_shift_batch;
 }
+array_push(
+    $values,
+    $def_pos_client, $def_pos_store, $def_pos_employee, $def_pos_fund,
+    $pos_type, $pos_has_password, $pos_blind_close, $showpulse,
+    $emp_commission, $user_commission,
+    $receipt_show_logo, $receipt_font_size, $receipt_paper_width,
+    $receipt_footer_text, $receipt_show_client,
+    $receipt_header_text, $receipt_notes_text,
+    $receipt_design_json, $barcode_design_json, $allow_all_accounts,
+    $pos_icon_size_barcode, $pos_icon_size_clothes, $pos_cat_size_tables
+);
+if ($company_logo !== '') {
+    $values[] = $company_logo;
+}
+$values[] = $backup_path;
+if (strlen($types) !== count($values)) {
+    die('تعذّر حفظ الإعدادات');
+}
+$refs = [];
+foreach ($values as $i => $_) {
+    $refs[$i] = &$values[$i];
+}
+$stmt->bind_param($types, ...$refs);
 
 if ($stmt->execute()) {
     $_SESSION['settings_saved_message'] = 'تم حفظ الإعدادات بنجاح';

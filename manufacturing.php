@@ -21,7 +21,9 @@ $old = $_SESSION['mfg_old'] ?? null;
 unset($_SESSION['mfg_error'], $_SESSION['mfg_old']);
 
 $isNew = $order === null;
+$shiftOn = Manufacturing::shiftBatchEnabled($conn);
 $storeId = (int) ($old['store_id'] ?? ($order['store_id'] ?? 0));
+$shiftId = (int) ($old['shift_id'] ?? ($order['shift_id'] ?? 0));
 $itemId = (int) ($old['item_id'] ?? ($order['item_id'] ?? 0));
 $produceQty = (string) ($old['produce_qty'] ?? ($order['qty'] ?? ''));
 $proDate = (string) ($old['pro_date'] ?? ($order['pro_date'] ?? date('Y-m-d')));
@@ -83,6 +85,7 @@ if ($itemId > 0 && !isset($productRows[$itemId])) {
     }
 }
 $stores = $conn->query('SELECT id, aname FROM acc_head WHERE is_stock = 1 AND isdeleted = 0 ORDER BY aname');
+$shifts = $shiftOn ? Manufacturing::shifts($conn) : [];
 ?>
 <div class="content-wrapper">
     <section class="content-header">
@@ -108,6 +111,21 @@ $stores = $conn->query('SELECT id, aname FROM acc_head WHERE is_stock = 1 AND is
                                 <label>التاريخ</label>
                                 <input type="date" name="pro_date" class="form-control" required value="<?= htmlspecialchars($proDate, ENT_QUOTES, 'UTF-8') ?>">
                             </div>
+                            <?php if ($shiftOn) { ?>
+                            <div class="form-group col-md-3">
+                                <label>الشيفت</label>
+                                <select name="shift_id" id="mfg-shift" class="form-control" required>
+                                    <option value="">—</option>
+                                    <?php foreach ($shifts as $sh) { ?>
+                                        <option value="<?= (int) $sh['id'] ?>" <?= (int) $sh['id'] === $shiftId ? 'selected' : '' ?>><?= htmlspecialchars($sh['label'], ENT_QUOTES, 'UTF-8') ?></option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label>رقم التشغيلة</label>
+                                <input type="text" id="mfg-batch" class="form-control" readonly value="<?= $shiftId > 0 ? (int) $shiftId : '' ?>">
+                            </div>
+                            <?php } ?>
                             <div class="form-group col-md-3">
                                 <label>المخزن</label>
                                 <select name="store_id" id="mfg-store" class="form-control" required>
@@ -135,6 +153,9 @@ $stores = $conn->query('SELECT id, aname FROM acc_head WHERE is_stock = 1 AND is
                             <div class="form-group col-md-2">
                                 <label>كمية الإنتاج</label>
                                 <input type="number" name="produce_qty" id="mfg-qty" class="form-control" step="any" min="0.0001" required value="<?= htmlspecialchars($produceQty, ENT_QUOTES, 'UTF-8') ?>">
+                                <?php if ($shiftOn) { ?>
+                                    <small class="text-muted">من إجمالي المنتج المصنّع في الشيفت، وتقدر تعدّلها قبل الحفظ.</small>
+                                <?php } ?>
                             </div>
                         </div>
                         <div class="form-group mb-0">
@@ -249,10 +270,34 @@ $extra_footer_scripts = <<<'HTML'
       recount();
     });
   }
+  var shiftEl = document.getElementById('mfg-shift');
+  var batchEl = document.getElementById('mfg-batch');
+  function showBatch() {
+    if (batchEl && shiftEl) batchEl.value = shiftEl.value || '';
+  }
+  function pullShift() {
+    showBatch();
+    if (!shiftEl) { fill(); return; }
+    var item = document.getElementById('mfg-item').value;
+    var shift = shiftEl.value;
+    var order = document.querySelector('input[name="order_id"]').value || '0';
+    if (!item || !shift) { fill(); return; }
+    var url = 'ajax/manufacturing_shift_qty.php?item_id=' + encodeURIComponent(item)
+      + '&shift_id=' + encodeURIComponent(shift)
+      + '&order_id=' + encodeURIComponent(order);
+    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.qty > 0) {
+        document.getElementById('mfg-qty').value = data.qty;
+      }
+      fill();
+    }).catch(function () { fill(); });
+  }
   document.getElementById('mfg-fill').addEventListener('click', fill);
-  document.getElementById('mfg-item').addEventListener('change', fill);
+  document.getElementById('mfg-item').addEventListener('change', pullShift);
   document.getElementById('mfg-qty').addEventListener('change', fill);
   document.getElementById('mfg-store').addEventListener('change', fill);
+  if (shiftEl) shiftEl.addEventListener('change', pullShift);
+  showBatch();
   body.addEventListener('input', recount);
   recount();
 })();

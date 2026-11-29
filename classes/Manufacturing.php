@@ -110,7 +110,7 @@ final class Manufacturing
     {
         $type = self::type();
         $stmt = $conn->prepare(
-            'SELECT id, pro_date, store_id, info FROM ot_head
+            'SELECT id, pro_date, store_id, info, shift_id FROM ot_head
              WHERE id = ? AND pro_tybe = ? AND isdeleted = 0 LIMIT 1'
         );
         $stmt->bind_param('ii', $id, $type);
@@ -159,11 +159,75 @@ final class Manufacturing
             'id' => (int) $head['id'],
             'pro_date' => (string) $head['pro_date'],
             'store_id' => (int) $head['store_id'],
+            'shift_id' => (int) ($head['shift_id'] ?? 0),
             'info' => (string) ($head['info'] ?? ''),
             'item_id' => $itemId,
             'qty' => $qty,
             'lines' => $lines,
         ];
+    }
+
+    public static function shiftBatchEnabled(mysqli $conn): bool
+    {
+        $col = $conn->query("SHOW COLUMNS FROM settings LIKE 'mfg_shift_batch'");
+        if (!$col || $col->num_rows < 1) {
+            return false;
+        }
+        $row = $conn->query('SELECT mfg_shift_batch FROM settings LIMIT 1');
+        $settings = $row ? $row->fetch_assoc() : null;
+        return (int) ($settings['mfg_shift_batch'] ?? 0) === 1;
+    }
+
+    /** @return list<array{id:int,label:string}> */
+    public static function shifts(mysqli $conn): array
+    {
+        $res = $conn->query(
+            'SELECT id, `date`, `user` FROM closed_orders ORDER BY id DESC LIMIT 200'
+        );
+        if (!$res) {
+            return [];
+        }
+        $out = [];
+        while ($row = $res->fetch_assoc()) {
+            $id = (int) $row['id'];
+            if ($id < 1) {
+                continue;
+            }
+            $label = 'شيفت ' . $id;
+            $date = (string) ($row['date'] ?? '');
+            if ($date !== '' && $date !== '0000-00-00') {
+                $label .= ' — ' . $date;
+            }
+            $user = trim((string) ($row['user'] ?? ''));
+            if ($user !== '') {
+                $label .= ' — ' . $user;
+            }
+            $out[] = ['id' => $id, 'label' => $label];
+        }
+        return $out;
+    }
+
+    /** إجمالي كمية المنتج المصنّع في الشيفت، من غير أمر التصنيع الحالي. */
+    public static function producedQtyInShift(mysqli $conn, int $itemId, int $shiftId, int $exceptOrderId = 0): float
+    {
+        if ($itemId < 1 || $shiftId < 1) {
+            return 0.0;
+        }
+        $type = self::type();
+        $stmt = $conn->prepare(
+            'SELECT COALESCE(SUM(d.qty_in), 0) AS qty
+             FROM fat_details d
+             JOIN ot_head o ON o.id = COALESCE(NULLIF(d.pro_id, 0), d.fatid)
+             WHERE d.isdeleted = 0 AND o.isdeleted = 0
+               AND o.pro_tybe = ? AND d.pro_tybe = ?
+               AND o.shift_id = ? AND d.item_id = ? AND d.qty_in > 0
+               AND o.id <> ?'
+        );
+        $stmt->bind_param('iiiii', $type, $type, $shiftId, $itemId, $exceptOrderId);
+        $stmt->execute();
+        $qty = (float) ($stmt->get_result()->fetch_assoc()['qty'] ?? 0);
+        $stmt->close();
+        return $qty;
     }
 
     public static function finishedItemId(mysqli $conn, int $orderId): int
@@ -194,7 +258,8 @@ final class Manufacturing
         string $note,
         array $componentIds,
         array $qtys,
-        int $userId
+        int $userId,
+        int $shiftId = 0
     ): int {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $proDate)) {
             throw new RuntimeException('التاريخ غير صالح');
@@ -243,6 +308,11 @@ final class Manufacturing
         $note = trim($note);
         if (mb_strlen($note) > 120) {
             $note = mb_substr($note, 0, 120);
+        }
+
+        $trackShift = self::shiftBatchEnabled($conn);
+        if ($trackShift) {
+            self::assertShift($conn, $shiftId);
         }
 
         $conn->begin_transaction();
@@ -297,13 +367,17 @@ final class Manufacturing
                 $info = mb_substr($info, 0, 200);
             }
 
+            $headerShift = $trackShift ? $shiftId : null;
             if ($orderId < 1) {
-                $orderId = self::insertHeader($conn, $storeId, $proDate, $info, $totalCost, $userId);
+                $orderId = self::insertHeader($conn, $storeId, $proDate, $info, $totalCost, $userId, $headerShift);
             } else {
-                self::updateHeader($conn, $orderId, $storeId, $proDate, $info, $totalCost);
+                self::updateHeader($conn, $orderId, $storeId, $proDate, $info, $totalCost, $headerShift);
             }
 
             self::insertLines($conn, $orderId, $storeId, $itemId, $produceQty, $unitCost, $priced);
+            if ($trackShift) {
+                self::saveBatch($conn, $orderId, $itemId, $storeId, $produceQty, $proDate, $shiftId);
+            }
             self::syncQty($conn, $touched);
             self::recalcItemCost($conn, $itemId);
             if ($oldItemId > 0 && $oldItemId !== $itemId) {
@@ -442,29 +516,51 @@ final class Manufacturing
         string $proDate,
         string $info,
         float $total,
-        int $userId
+        int $userId,
+        ?int $shiftId = null
     ): int {
         $type = self::type();
         $proId = InvoiceProcessor::getNextInvoiceNumber($conn, $type);
-        $stmt = $conn->prepare(
-            'INSERT INTO ot_head (
+        $withShift = $shiftId !== null;
+        $shift = (int) $shiftId;
+        $sql = 'INSERT INTO ot_head (
                 pro_id, pro_tybe, is_stock, is_journal, journal_tybe, info, pro_date,
-                store_id, acc1, pro_value, fat_total, fat_net, user
-            ) VALUES (?, ?, 1, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
-        $stmt->bind_param(
-            'iissiidddi',
-            $proId,
-            $type,
-            $info,
-            $proDate,
-            $storeId,
-            $storeId,
-            $total,
-            $total,
-            $total,
-            $userId
-        );
+                store_id, acc1, pro_value, fat_total, fat_net, user'
+            . ($withShift ? ', shift_id' : '')
+            . ') VALUES (?, ?, 1, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?'
+            . ($withShift ? ', ?' : '')
+            . ')';
+        $stmt = $conn->prepare($sql);
+        if ($withShift) {
+            $stmt->bind_param(
+                'iissiidddii',
+                $proId,
+                $type,
+                $info,
+                $proDate,
+                $storeId,
+                $storeId,
+                $total,
+                $total,
+                $total,
+                $userId,
+                $shift
+            );
+        } else {
+            $stmt->bind_param(
+                'iissiidddi',
+                $proId,
+                $type,
+                $info,
+                $proDate,
+                $storeId,
+                $storeId,
+                $total,
+                $total,
+                $total,
+                $userId
+            );
+        }
         if (!$stmt->execute()) {
             throw new RuntimeException('تعذّر حفظ رأس أمر التصنيع');
         }
@@ -479,26 +575,45 @@ final class Manufacturing
         int $storeId,
         string $proDate,
         string $info,
-        float $total
+        float $total,
+        ?int $shiftId = null
     ): void {
         $type = self::type();
-        $stmt = $conn->prepare(
-            'UPDATE ot_head
-             SET info = ?, pro_date = ?, store_id = ?, acc1 = ?, pro_value = ?, fat_total = ?, fat_net = ?
-             WHERE id = ? AND pro_tybe = ? AND isdeleted = 0'
-        );
-        $stmt->bind_param(
-            'ssiidddii',
-            $info,
-            $proDate,
-            $storeId,
-            $storeId,
-            $total,
-            $total,
-            $total,
-            $orderId,
-            $type
-        );
+        $withShift = $shiftId !== null;
+        $shift = (int) $shiftId;
+        $sql = 'UPDATE ot_head
+             SET info = ?, pro_date = ?, store_id = ?, acc1 = ?, pro_value = ?, fat_total = ?, fat_net = ?'
+            . ($withShift ? ', shift_id = ?' : '')
+            . ' WHERE id = ? AND pro_tybe = ? AND isdeleted = 0';
+        $stmt = $conn->prepare($sql);
+        if ($withShift) {
+            $stmt->bind_param(
+                'ssiidddiii',
+                $info,
+                $proDate,
+                $storeId,
+                $storeId,
+                $total,
+                $total,
+                $total,
+                $shift,
+                $orderId,
+                $type
+            );
+        } else {
+            $stmt->bind_param(
+                'ssiidddii',
+                $info,
+                $proDate,
+                $storeId,
+                $storeId,
+                $total,
+                $total,
+                $total,
+                $orderId,
+                $type
+            );
+        }
         if (!$stmt->execute() || $stmt->affected_rows < 0) {
             $stmt->close();
             throw new RuntimeException('تعذّر تحديث أمر التصنيع');
@@ -542,6 +657,53 @@ final class Manufacturing
             'is_assembly' => (int) $row['is_assembly'],
             'cost_price' => (float) $row['cost_price'],
         ];
+    }
+
+    private static function assertShift(mysqli $conn, int $shiftId): void
+    {
+        if ($shiftId < 1) {
+            throw new RuntimeException('اختار الشيفت');
+        }
+        $stmt = $conn->prepare('SELECT id FROM closed_orders WHERE id = ? LIMIT 1');
+        $stmt->bind_param('i', $shiftId);
+        $stmt->execute();
+        $ok = (bool) $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$ok) {
+            throw new RuntimeException('الشيفت غير موجود');
+        }
+    }
+
+    private static function saveBatch(
+        mysqli $conn,
+        int $orderId,
+        int $itemId,
+        int $storeId,
+        float $qty,
+        string $proDate,
+        int $shiftId
+    ): void {
+        $batch = (string) $shiftId;
+        $del = $conn->prepare('UPDATE item_batches SET isdeleted = 1 WHERE order_id = ? AND isdeleted = 0');
+        if (!$del) {
+            throw new RuntimeException('شغّل تحديث قاعدة البيانات من الإعدادات');
+        }
+        $del->bind_param('i', $orderId);
+        $del->execute();
+        $del->close();
+
+        $ins = $conn->prepare(
+            'INSERT INTO item_batches (item_id, store_id, batch_no, qty, order_id, pro_date)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        if (!$ins) {
+            throw new RuntimeException('شغّل تحديث قاعدة البيانات من الإعدادات');
+        }
+        $ins->bind_param('iisdis', $itemId, $storeId, $batch, $qty, $orderId, $proDate);
+        if (!$ins->execute()) {
+            throw new RuntimeException('تعذّر تسجيل رقم التشغيلة');
+        }
+        $ins->close();
     }
 
     private static function isStore(mysqli $conn, int $id): bool

@@ -532,6 +532,13 @@
                 </a>
               </li>
 
+              <li class="nav-item">
+                <a href="batch_tracker.php" class="nav-link">
+                  <i class="nav-icon fas fa-barcode"></i>
+                  <p>تتبع التشغيلات</p>
+                </a>
+              </li>
+
             </ul>
           </li>
 
@@ -1278,6 +1285,10 @@
       if (window.location.href.includes('edit_item_groups.php')) {
         $('#stock-ops').show().addClass('bg-slate-100');
         $('#edititemgroups').addClass('bg-slate-200');
+      }
+
+      if (window.location.href.includes('manufacturing.php') || window.location.href.includes('batch_tracker.php')) {
+        $('#manufacturing-menu').show().addClass('bg-slate-100');
       }
 
       if (window.location.href.includes('reservations.php')) {

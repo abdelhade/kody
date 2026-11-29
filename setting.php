@@ -127,6 +127,9 @@ endif;
                   <a class="nav-link py-3 px-4 mb-2 d-flex align-items-center" id="invoices-tab" data-toggle="pill" href="#tab-invoices" role="tab" aria-controls="tab-invoices" aria-selected="false" style="border-radius: 8px; font-weight: 600; transition: all 0.2s ease;">
                     <i class="fas fa-file-invoice-dollar ml-3" style="font-size: 1.1rem; width: 20px;"></i> فواتير البيع والشراء
                   </a>
+                  <a class="nav-link py-3 px-4 mb-2 d-flex align-items-center" id="manufacturing-tab" data-toggle="pill" href="#tab-manufacturing" role="tab" aria-controls="tab-manufacturing" aria-selected="false" style="border-radius: 8px; font-weight: 600; transition: all 0.2s ease;">
+                    <i class="fas fa-industry ml-3" style="font-size: 1.1rem; width: 20px;"></i> التصنيع
+                  </a>
                   <a class="nav-link py-3 px-4 mb-2 d-flex align-items-center" id="pos-tab" data-toggle="pill" href="#tab-pos" role="tab" aria-controls="tab-pos" aria-selected="false" style="border-radius: 8px; font-weight: 600; transition: all 0.2s ease;">
                     <i class="fas fa-cash-register ml-3" style="font-size: 1.1rem; width: 20px;"></i> نقطة البيع (POS)
                   </a>
@@ -306,6 +309,35 @@ endif;
                           <input type="checkbox" class="custom-control-input" id="allow_all_accounts" name="allow_all_accounts" value="1"
                                  <?= (!empty($rowstg['allow_all_accounts'])) ? 'checked' : '' ?>>
                           <label class="custom-control-label" for="allow_all_accounts" style="cursor: pointer; font-size: 1.1rem;"></label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tab-pane fade" id="tab-manufacturing" role="tabpanel" aria-labelledby="manufacturing-tab">
+                <div class="card card-outline card-primary shadow-sm border-0" style="border-radius: 12px;">
+                  <div class="card-header bg-white py-3">
+                    <h3 class="card-title text-primary font-weight-bold mb-0">
+                      <i class="fas fa-industry ml-2"></i> التصنيع
+                    </h3>
+                  </div>
+                  <div class="card-body">
+                    <div class="card bg-light border p-3 mb-0" style="border-radius: 10px;">
+                      <div class="d-flex align-items-center justify-content-between flex-wrap">
+                        <div class="pr-3 mb-2 mb-md-0" style="max-width: 80%;">
+                          <label for="mfg_shift_batch" class="h6 font-weight-bold mb-1 text-dark d-block">
+                            التصنيع من الشيفت
+                          </label>
+                          <small class="text-muted d-block">
+                            لما يتفتح، أمر التصنيع يطلب شيفت، ويتعبّي كمية المنتج من إجمالي المصنّع في الشيفت ده، ويتسجل رقم الشيفت كرقم تشغيلة.
+                          </small>
+                        </div>
+                        <div class="custom-control custom-switch custom-switch-lg pt-1">
+                          <input type="checkbox" class="custom-control-input" id="mfg_shift_batch" name="mfg_shift_batch" value="1"
+                                 <?= (!empty($rowstg['mfg_shift_batch'])) ? 'checked' : '' ?>>
+                          <label class="custom-control-label" for="mfg_shift_batch" style="cursor: pointer; font-size: 1.1rem;"></label>
                         </div>
                       </div>
                     </div>
