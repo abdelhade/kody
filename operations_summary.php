@@ -193,20 +193,35 @@ $summary_paid = 0.0;
 $summary_remaining = 0.0;
 // المردود: 11 مردود مبيعات + 10 مردود مشتريات/مرتجع ملابس — مش بيتضاف على المبيعات
 $is_return_sql = "(ot.pro_tybe IN (10, 11))";
+$is_sales_return_sql = "(ot.pro_tybe = 11 OR (ot.pro_tybe = 10 AND ot.info LIKE '%مردود مبيعات%'))";
 $is_sale_sql = "(ot.pro_tybe IN (3, 9))";
+if (!class_exists('InvoiceProcessor')) {
+    require_once __DIR__ . '/classes/InvoiceProcessor.php';
+}
+$receiptType = InvoiceProcessor::ACCOUNTING_TYPES['RECEIPT'];
+$paymentType = InvoiceProcessor::ACCOUNTING_TYPES['PAYMENT'];
 if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !empty($where_clause)) {
     $sum_sql = "SELECT
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.pro_value ELSE 0 END), 0) AS sales_total,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.fat_net ELSE 0 END), 0) AS sales_net,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.pro_value ELSE 0 END), 0) AS returns_total,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.fat_net ELSE 0 END), 0) AS returns_net,
-        COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.profit ELSE 0 END), 0)
-          + COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.profit ELSE 0 END), 0) AS profit_net,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN
             LEAST(
                 GREATEST(COALESCE((
                     SELECT SUM(v.pro_value) FROM ot_head v
-                    WHERE v.op2 = ot.id AND v.id <> ot.id AND v.isdeleted != 1
+                    WHERE v.op2 = ot.id AND v.id <> ot.id
+                      AND v.pro_tybe = $receiptType AND v.isdeleted != 1
+                ), 0), 0),
+                GREATEST(COALESCE(ot.fat_net, 0), 0)
+            )
+        ELSE 0 END), 0)
+        - COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN
+            LEAST(
+                GREATEST(COALESCE((
+                    SELECT SUM(v.pro_value) FROM ot_head v
+                    WHERE v.op2 = ot.id AND v.id <> ot.id
+                      AND v.pro_tybe = $paymentType AND v.isdeleted != 1
                 ), 0), 0),
                 GREATEST(COALESCE(ot.fat_net, 0), 0)
             )
@@ -219,10 +234,25 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
         $summary_sales_net = (float) $sum_row['sales_net'];
         $summary_returns = (float) $sum_row['returns_total'];
         $summary_returns_net = (float) $sum_row['returns_net'];
-        $summary_profit = (float) $sum_row['profit_net'];
         $summary_paid = (float) $sum_row['paid_total'];
-        $summary_remaining = max(0, $summary_sales_net - $summary_paid);
+        $summary_remaining = max(0, $summary_sales_net - $summary_returns_net - $summary_paid);
     }
+
+    $profitLossStartDate = $strtdate;
+    $profitLossEndDateExclusive = $enddate !== null
+        ? date('Y-m-d', strtotime($enddate . ' +1 day'))
+        : null;
+    if ($profitLossStartDate === null && $profitLossEndDateExclusive === null) {
+        $profitLossStartDate = $today;
+        $profitLossEndDateExclusive = date('Y-m-d', strtotime($today . ' +1 day'));
+    }
+
+    require_once __DIR__ . '/classes/ProfitLossCalculator.php';
+    $summary_profit = ProfitLossCalculator::calculate(
+        $conn,
+        $profitLossStartDate,
+        $profitLossEndDateExclusive
+    )['net_profit'];
 }
 $summary_net = $summary_sales - $summary_returns;
 $summary_net_after = $summary_sales_net - $summary_returns_net;
@@ -407,6 +437,13 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                         InvoiceProcessor::INVOICE_TYPES['PURCHASE_RETURN'],
                                         InvoiceProcessor::INVOICE_TYPES['SALES_RETURN'],
                                     ], true);
+                                    $is_sales_return = (int) $tybe === InvoiceProcessor::INVOICE_TYPES['SALES_RETURN']
+                                        || ((int) $tybe === InvoiceProcessor::INVOICE_TYPES['PURCHASE_RETURN']
+                                            && strpos((string) ($rowop['info'] ?? ''), 'مردود مبيعات') !== false);
+                                    $is_sale = in_array((int) $tybe, [
+                                        InvoiceProcessor::INVOICE_TYPES['SALES'],
+                                        InvoiceProcessor::INVOICE_TYPES['POS'],
+                                    ], true);
                                     $is_sales_order = in_array((int) $tybe, [13, 14, 18, 19], true);
                                     ?>
                                     <?php
@@ -420,12 +457,18 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     $invoice_id = intval($rowop['id']);
                                     $paid_amount = 0;
                                     if (!$is_sales_order) {
-                                        $paid_query = $conn->query("SELECT SUM(pro_value) as paid FROM ot_head WHERE op2 = $invoice_id AND isdeleted != 1");
+                                        $payment_type_filter = $is_sale
+                                            ? " AND pro_tybe = $receiptType"
+                                            : ($is_sales_return ? " AND pro_tybe = $paymentType" : '');
+                                        $paid_query = $conn->query("SELECT SUM(pro_value) as paid FROM ot_head WHERE op2 = $invoice_id AND isdeleted != 1$payment_type_filter");
                                         $paid_amount = ($paid_query && $row_paid = $paid_query->fetch_assoc()) ? (float)($row_paid['paid'] ?? 0) : 0;
+                                        if ($is_sale || $is_sales_return) {
+                                            $paid_amount = min(max($paid_amount, 0), max((float) $rowop['fat_net'], 0));
+                                        }
                                     }
                                     $payment_sort_val = $is_sales_order ? 0 : ($paid_amount < (float)$rowop['fat_net'] ? 1 : 2);
                                     ?>
-                                    <tr class="<?= $is_return ? 'table-danger' : '' ?>" data-doc-kind="<?= $is_return ? 'return' : ($is_sales_order ? 'order' : 'sale') ?>">
+                                    <tr class="<?= $is_return ? 'table-danger' : '' ?>" data-doc-kind="<?= $is_sales_return ? 'sales-return' : ($is_return ? 'return' : ($is_sales_order ? 'order' : 'sale')) ?>">
                                         <td data-sort="<?= $x ?>"><?= $x ?></td>
                                         <td data-sort="<?= htmlspecialchars($rowop['crtime'] ?: ($rowop['pro_date'] ?? '')) ?>">
                                             <a href="#" class="op-journals-link text-primary" data-op-id="<?= (int) $rowop['id'] ?>" title="عرض القيود المرتبطة">
@@ -653,8 +696,9 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                 <strong id="total_remaining_val" style="font-size:1.15rem;"><?= number_format($summary_remaining, 2, '.', '') ?></strong>
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#00796b; min-width:130px;">
-                                <small class="d-block">الأرباح</small>
+                                <small class="d-block">صافي الربح للفترة</small>
                                 <strong id="total_profit_val" style="font-size:1.15rem;"><?= number_format($summary_profit, 2, '.', '') ?></strong>
+                                <small class="d-block text-muted" style="font-size:.7rem;">حسب قائمة الأرباح والخسائر</small>
                             </div>
                         </div>
                         <?php endif; ?>
@@ -977,20 +1021,17 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
             let fatnet_returns = 0;
             let paid = 0;
             let remaining = 0;
-            let profit = 0;
             
             visibleRows.forEach(row => {
                 const kind = row.getAttribute("data-doc-kind") || "";
                 const valEl = row.querySelector(":scope > td.value");
                 const netEl = row.querySelector(":scope > td.fatnet");
                 const paidEl = row.querySelector(":scope > td.paid-amount");
-                const prftEl = row.querySelector(":scope > td.prft");
                 
                 const val = valEl ? parseFloat(valEl.textContent.trim()) || 0 : 0;
                 const net = netEl ? parseFloat(netEl.textContent.trim()) || 0 : 0;
                 const pd = paidEl ? (parseFloat(paidEl.getAttribute("data-paid") ?? paidEl.getAttribute("data-sort")) || 0) : 0;
                 const rem = paidEl ? (parseFloat(paidEl.getAttribute("data-remaining")) || 0) : 0;
-                const prft = prftEl ? parseFloat(prftEl.textContent.trim()) || 0 : 0;
                 
                 const isReturn = kind === "return" || (valEl && valEl.classList.contains("ret-value"));
                 const isSale = kind === "sale" || (valEl && valEl.classList.contains("sale-value") && !isReturn);
@@ -998,11 +1039,10 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                 if (isReturn) {
                     returns += val;
                     fatnet_returns += net;
-                    profit -= prft;
+                    if (kind === "sales-return") paid -= pd;
                 } else if (isSale) {
                     sales += val;
                     fatnet_sales += net;
-                    profit += prft;
                     paid += pd;
                     remaining += rem;
                 }
@@ -1023,7 +1063,6 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
             setVal("net_sales_val", net);
             setVal("total_paid_val", paid);
             setVal("total_remaining_val", remaining);
-            setVal("total_profit_val", profit);
 
             setVal("so_total_val", sales);
             setVal("so_fatnet_val", fatnet_sales);
