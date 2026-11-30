@@ -420,7 +420,7 @@ class InvoiceProcessor {
      * الحصول على رقم الفاتورة التالي
      */
     public static function getNextInvoiceNumber($conn, $invoice_type) {
-        $stmt = $conn->prepare("SELECT MAX(CAST(pro_id AS UNSIGNED)) as max_id FROM ot_head WHERE pro_tybe = ?");
+        $stmt = $conn->prepare("SELECT MAX(pro_id) as max_id FROM ot_head WHERE pro_tybe = ?");
         if (!$stmt) {
             throw new Exception('فشل في تحضير الاستعلام: ' . $conn->error);
         }
@@ -2378,10 +2378,6 @@ class InvoiceProcessor {
             }
 
             $oldPrice = (float) $rowbl['cost_price'];
-            // doadd: رصيد حقيقي؛ doedit (withCrtime): itmqty كما كان
-            $oldQty = $withCrtime
-                ? (float) ($rowbl['itmqty'] ?? 0)
-                : self::getRealStockQuantity($conn, $itemId);
             $sellList = (int) ($line['sell_list'] ?? 1);
             if ($sellList < 1 || $sellList > 3) {
                 $sellList = 1;
@@ -2406,6 +2402,10 @@ class InvoiceProcessor {
                 : [self::INVOICE_TYPES['PURCHASE'], self::INVOICE_TYPES['PURCHASE_ORDER']];
 
             if (in_array($proTybe, $costUpdateTypes, true)) {
+                // doadd: رصيد حقيقي؛ doedit (withCrtime): itmqty كما كان
+                $oldQty = $withCrtime
+                    ? (float) ($rowbl['itmqty'] ?? 0)
+                    : self::getRealStockQuantity($conn, $itemId);
                 $unitPrice = $price / $uVal;
                 $oldBalance = $oldPrice * $oldQty;
                 $newBalance = $qtyIn * $unitPrice;

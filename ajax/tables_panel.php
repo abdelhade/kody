@@ -88,7 +88,7 @@ try {
                   store_id, emp_id, emp2_id, acc1, acc2, pro_value, fat_total, fat_net, info, user)
                  VALUES (?, 9, 1, 1, 9, NOW(), CURDATE(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
-            $num_res = $conn->query("SELECT MAX(CAST(pro_id AS UNSIGNED)) AS m FROM ot_head WHERE pro_tybe = 9");
+            $num_res = $conn->query("SELECT MAX(pro_id) AS m FROM ot_head WHERE pro_tybe = 9");
             $new_pro_id = intval($num_res ? ($num_res->fetch_assoc()['m'] ?? 0) : 0) + 1;
             $ins->bind_param(
                 'iiiiiidddsi',

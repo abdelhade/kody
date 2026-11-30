@@ -384,8 +384,6 @@ if ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['STORE_TRANSFER']) {
 // الحصول على أرقام العمليات
 try {
     $pro_id = InvoiceProcessor::getNextInvoiceNumber($conn, $pro_tybe);
-    $disc_op_id = InvoiceProcessor::getNextInvoiceNumber($conn, $config['disc_type']);
-    $paid_op_id = InvoiceProcessor::getNextInvoiceNumber($conn, $config['paid_type']);
 } catch (Exception $e) {
     invoice_fail('خطأ في الحصول على أرقام العمليات: ' . $e->getMessage());
 }

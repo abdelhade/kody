@@ -263,7 +263,6 @@ body {
                                         <?php
                                         $acc_filter = !empty($rowstg['allow_all_accounts']) ? "(code LIKE '122%' OR code LIKE '211%')" : "code LIKE '122%'";
                                         $resclient = $conn->query("SELECT * FROM `acc_head` WHERE $acc_filter AND is_basic = 0 AND isdeleted = 0 ORDER BY aname;");
-                                        if(isset($_GET['edit'])){$rowed = $conn->query("SELECT * FROM ot_head where id = $id")->fetch_assoc();};
                                         $first_client = true;
                                         while ($rowclient = $resclient->fetch_assoc()) { 
                                             $selected = '';
@@ -291,7 +290,6 @@ body {
                                     <select name="fund_id" class="form-select form-select-sm" title="الصندوق"
                                         style="font-size: 0.75rem;" required>
                                         <?php
-                                        if(isset($_GET['edit'])){$rowed = $conn->query("SELECT * FROM ot_head where id = $id")->fetch_assoc();};
                                         $resfund = $conn->query("SELECT * FROM `acc_head` WHERE is_fund =1 AND is_basic = 0 AND isdeleted = 0;");
                                         $first_fund = true;
                                         while ($rowfund = $resfund->fetch_assoc()) { 
@@ -589,10 +587,14 @@ body {
                                             <!-- الصورة -->
                                             <div class="item-image-container mb-2 rounded overflow-hidden"
                                                 style="cursor: pointer; background: #f8f9fa;">
-                                                <?php if (!empty($itemImage) && file_exists($itemImage)): ?>
+                                                <?php if (!empty($itemImage)): ?>
                                                 <img src="<?= $itemImage ?>"
                                                     class="item-image-click object-fit-cover w-100 h-100"
-                                                    style="width: 100%; height: 100%;">
+                                                    style="width: 100%; height: 100%;"
+                                                    onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+                                                <div class="align-items-center justify-content-center item-image-click" style="display: none;">
+                                                    <i class="fas fa-box text-primary opacity-50"></i>
+                                                </div>
                                                 <?php else: ?>
                                                 <div
                                                     class="d-flex align-items-center justify-content-center item-image-click">

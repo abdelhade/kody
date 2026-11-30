@@ -81,7 +81,7 @@ try {
     );
     $proNum = (string) $proId;
     $stmtHead->bind_param(
-        'iiiiiiisssiiidi',
+        'iiiiiiisssiidi',
         $proId,
         $branchId,
         $proTybe,
@@ -182,6 +182,7 @@ try {
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();
+    error_log('doadd_multijournal error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     header('Location: ../addmulti_journal.php?error=1');
     exit;
 }
