@@ -72,6 +72,7 @@ $dir_sql = strtoupper($dir);
 $sort_map = [
     'id' => 'ot.id',
     'date' => 'ot.crtime',
+    'crtime' => 'ot.crtime',
     'pro_date' => 'ot.pro_date',
     'type' => 'pt.pname',
     'payment' => 'ot.fat_net',
@@ -323,11 +324,11 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                         <input type="hidden" name="dir" id="dirInput" value="<?= htmlspecialchars(strtolower($dir)) ?>">
                         <div class="row">
                             <div class="col-md-2 col-sm-6 col-12 mb-2">
-                                <label>من</label>
+                                <label>من تاريخ (العملية)</label>
                                 <input class="form-control" type="date" value="<?= $strtdate_display ?>" name="strtdate">
                             </div>
                             <div class="col-md-2 col-sm-6 col-12 mb-2">
-                                <label>إلى</label>
+                                <label>إلى تاريخ (العملية)</label>
                                 <input class="form-control" type="date" value="<?= $enddate_display ?>" name="enddate">
                             </div>
                             <?php if ($is_all_operations_report) { ?>
@@ -404,20 +405,21 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                             <thead>
                                 <tr>
                                     <th class="sortable text-nowrap" data-col="0" data-type="number" data-sort-key="num" title="انقر للترتيب"># <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="1" data-type="date" data-sort-key="date" title="انقر للترتيب">الوقت و التاريخ <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="2" data-type="text" data-sort-key="type" title="انقر للترتيب">اسم العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="3" data-type="text" data-sort-key="payment" title="انقر للترتيب">طريقة الدفع <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="4" data-type="number" data-sort-key="pro_value" title="انقر للترتيب">قيمة العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="5" data-type="number" data-sort-key="fat_net" title="انقر للترتيب">صافي العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="6" data-type="number" data-sort-key="paid" title="انقر للترتيب">المدفوع <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="7" data-type="text" data-sort-key="acc1" title="انقر للترتيب">الحساب <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="8" data-type="text" data-sort-key="acc2" title="انقر للترتيب">الحساب المقابل <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="9" data-type="text" data-sort-key="store" title="انقر للترتيب">المخزن <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="10" data-type="text" data-sort-key="emp" title="انقر للترتيب">الموظف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="11" data-type="text" data-sort-key="driver" title="انقر للترتيب">الطيار <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="12" data-type="number" data-sort-key="profit" title="انقر للترتيب">الربح <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="13" data-type="text" data-sort-key="user" title="انقر للترتيب">المستخدم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="14" data-type="number" data-sort-key="id" title="انقر للترتيب">معرف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="1" data-type="date" data-sort-key="pro_date" title="انقر للترتيب">تاريخ العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="2" data-type="date" data-sort-key="crtime" title="انقر للترتيب">وقت الإنشاء <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="3" data-type="text" data-sort-key="type" title="انقر للترتيب">اسم العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="4" data-type="text" data-sort-key="payment" title="انقر للترتيب">طريقة الدفع <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="5" data-type="number" data-sort-key="pro_value" title="انقر للترتيب">قيمة العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="6" data-type="number" data-sort-key="fat_net" title="انقر للترتيب">صافي العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="7" data-type="number" data-sort-key="paid" title="انقر للترتيب">المدفوع <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="8" data-type="text" data-sort-key="acc1" title="انقر للترتيب">الحساب <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="9" data-type="text" data-sort-key="acc2" title="انقر للترتيب">الحساب المقابل <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="10" data-type="text" data-sort-key="store" title="انقر للترتيب">المخزن <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="11" data-type="text" data-sort-key="emp" title="انقر للترتيب">الموظف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="12" data-type="text" data-sort-key="driver" title="انقر للترتيب">الطيار <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="13" data-type="number" data-sort-key="profit" title="انقر للترتيب">الربح <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="14" data-type="text" data-sort-key="user" title="انقر للترتيب">المستخدم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="15" data-type="number" data-sort-key="id" title="انقر للترتيب">معرف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                 </tr>
                                 <tr id="filterRow" style="display: none;">
                                     <td></td>
@@ -434,6 +436,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="11" placeholder="فلتر..."></td>
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="12" placeholder="فلتر..."></td>
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="13" placeholder="فلتر..."></td>
+                                    <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="14" placeholder="فلتر..."></td>
                                     <td></td>
                                 </tr>
                             </thead>
@@ -487,7 +490,12 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     ?>
                                     <tr class="<?= $is_return ? 'table-danger' : '' ?>" data-doc-kind="<?= $is_sales_return ? 'sales-return' : ($is_return ? 'return' : ($is_sales_order ? 'order' : 'sale')) ?>">
                                         <td data-sort="<?= $x ?>"><?= $x ?></td>
-                                        <td data-sort="<?= htmlspecialchars($rowop['crtime'] ?: ($rowop['pro_date'] ?? '')) ?>">
+                                        <td data-sort="<?= htmlspecialchars($rowop['pro_date'] ?? '') ?>">
+                                            <span class="font-weight-bold text-dark">
+                                                <?= htmlspecialchars($rowop['pro_date'] ?? '') ?>
+                                            </span>
+                                        </td>
+                                        <td data-sort="<?= htmlspecialchars($rowop['crtime'] ?? '') ?>">
                                             <a href="#" class="op-journals-link text-primary" data-op-id="<?= (int) $rowop['id'] ?>" title="عرض القيود المرتبطة">
                                                 <?= htmlspecialchars($rowop['crtime'] ?? '') ?>
                                                 <i class="fa fa-book-open ms-1" style="font-size:.75em; opacity:.7;"></i>
@@ -1109,7 +1117,12 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
 
                 const range = this.dataset.range;
                 const today = new Date();
-                const fmt = d => d.toISOString().split('T')[0];
+                const fmt = d => {
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
+                };
 
                 if (range === 'today') {
                     strtInput.value = fmt(today);
@@ -1137,10 +1150,15 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
             const s = params.get('strtdate');
             const e = params.get('enddate');
             if (!s && !e) return;
-            const today = new Date().toISOString().split('T')[0];
+            const fmt = d => {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            };
+            const today = fmt(new Date());
             const d7 = new Date(); d7.setDate(d7.getDate() - 6);
             const d30 = new Date(); d30.setDate(d30.getDate() - 29);
-            const fmt = d => d.toISOString().split('T')[0];
 
             let match = null;
             if (s === today && e === today) match = 'today';
@@ -1214,8 +1232,9 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                     }
 
                     if (cmp === 0) {
-                        const idA = parseInt(rowA.cells[14]?.getAttribute("data-sort") || 0, 10);
-                        const idB = parseInt(rowB.cells[14]?.getAttribute("data-sort") || 0, 10);
+                        const lastIdx = rowA.cells.length - 1;
+                        const idA = parseInt(rowA.cells[lastIdx]?.getAttribute("data-sort") || 0, 10);
+                        const idB = parseInt(rowB.cells[lastIdx]?.getAttribute("data-sort") || 0, 10);
                         cmp = idA - idB;
                     }
 
@@ -1470,7 +1489,8 @@ th.sortable .sort-icon {
         <thead>
             <tr>
                 <th>#</th>
-                <th>التاريخ</th>
+                <th>تاريخ العملية</th>
+                <th>وقت الإنشاء</th>
                 <th>البيان</th>
                 <th>القيمة</th>
                 <th>الصافي</th>
@@ -1486,6 +1506,7 @@ th.sortable .sort-icon {
                     echo "<tr>";
                     echo "<td>".$i++."</td>";
                     echo "<td>".$row['pro_date']."</td>";
+                    echo "<td>".$row['crtime']."</td>";
                     echo "<td>".$row['info']."</td>";
                     echo "<td>".$row['pro_value']."</td>";
                     echo "<td>".$row['fat_net']."</td>";

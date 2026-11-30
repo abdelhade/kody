@@ -289,12 +289,16 @@
                 
             case 'F11':
                 e.preventDefault();
-                document.getElementById('submit2')?.click();
+                if (!document.getElementById('submit2')?.disabled) {
+                    document.getElementById('submit2')?.click();
+                }
                 break;
                 
             case 'F12':
                 e.preventDefault();
-                document.getElementById('submit')?.click();
+                if (!document.getElementById('submit')?.disabled) {
+                    document.getElementById('submit')?.click();
+                }
                 break;
         }
         
@@ -317,14 +321,18 @@
                 case 's':
                     // Alt+S للحفظ
                     e.preventDefault();
-                    document.getElementById('submit')?.click();
+                    if (!document.getElementById('submit')?.disabled) {
+                        document.getElementById('submit')?.click();
+                    }
                     handled = true;
                     break;
                     
                 case 'p':
                     // Alt+P للحفظ والطباعة
                     e.preventDefault();
-                    document.getElementById('submit2')?.click();
+                    if (!document.getElementById('submit2')?.disabled) {
+                        document.getElementById('submit2')?.click();
+                    }
                     handled = true;
                     break;
                     

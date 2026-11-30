@@ -576,6 +576,9 @@ function fillRowUnitSelect($select, fallbackVal, fallbackName) {
             $("#itmval").val('0');
             $("#itmsprice_stg").val('0');
             $("#inputUnitSelect").empty().append('<option value="">اختر وحدة</option>');
+            invoiceValidationState.hasEmptyItemsError = false;
+            invoiceValidationState.hasServerError = false;
+            invoiceValidationState.serverErrorMessage = '';
             updateTotal();
         }
 
@@ -763,6 +766,10 @@ function calcProfitPct(row) {
             $("#itmrow").on("click", ".deleteRow", function() {
                 const wasActive = $(this).closest("tr").hasClass("item-row-active");
                 $(this).closest("tr").remove();
+                if (invoiceValidationState.hasServerError) {
+                    invoiceValidationState.hasServerError = false;
+                    invoiceValidationState.serverErrorMessage = '';
+                }
                 updateTotal();
                 if (wasActive) {
                     const $firstRow = $("#itmrow tr").first();
@@ -795,12 +802,41 @@ function calcProfitPct(row) {
 
         function handleInvoiceFinish() {
             let pendingSubmit = 'save';
-            $(document).on('click', '#submit, #submit2', function() {
+            $(document).on('click', '#submit, #submit2', function(e) {
+                if ($(this).prop('disabled') || $(this).hasClass('disabled')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return false;
+                }
                 pendingSubmit = this.value || 'save';
+            });
+
+            // تفريغ أي أخطاء سيرفر عند تعديل أي حقل بالفاتورة
+            $(document).on('input', '#itmrow .itmqty, #itmrow .itmprice, #itmrow .itmsellprice', function() {
+                if (invoiceValidationState.hasServerError) {
+                    invoiceValidationState.hasServerError = false;
+                    invoiceValidationState.serverErrorMessage = '';
+                }
+                paintInvoiceLineWarnings();
+            });
+
+            $(document).on('input change', '#myForm2 input, #myForm2 select', function() {
+                if (invoiceValidationState.hasServerError) {
+                    invoiceValidationState.hasServerError = false;
+                    invoiceValidationState.serverErrorMessage = '';
+                    updateSubmitButtons();
+                }
             });
 
             $('#myForm2').on('submit', function(event) {
                 const form = this;
+
+                if ($('#submit').prop('disabled') || $('#submit2').prop('disabled')) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    return false;
+                }
+
                 $('#invoiceLineWarnBox').removeData('user-closed');
                 if (!window.BARCODE_PRINT_MODE) {
                     const lines = paintInvoiceLineWarnings();
@@ -823,6 +859,24 @@ function calcProfitPct(row) {
                         if ($first.length) $first.focus().select();
                         return;
                     }
+
+                    const $validItems = $('#itmrow input[name="itmname[]"]').filter(function() { return !!this.value; });
+                    if (!$validItems.length) {
+                        event.preventDefault();
+                        invoiceValidationState.hasEmptyItemsError = true;
+                        updateSubmitButtons();
+                        Swal.fire({
+                            type: 'error',
+                            title: 'لا يمكن حفظ الفاتورة',
+                            text: 'يجب إضافة صنف واحد على الأقل',
+                            confirmButtonText: 'حسناً',
+                            showCloseButton: true,
+                            allowOutsideClick: true,
+                            allowEscapeKey: true
+                        });
+                        $('#itemSearchInput').focus();
+                        return;
+                    }
                 }
 
                 const action = form.getAttribute('action') || '';
@@ -833,7 +887,7 @@ function calcProfitPct(row) {
                 allowLeave = true;
 
                 const $buttons = $('#submit, #submit2');
-                $buttons.prop('disabled', true);
+                $buttons.prop('disabled', true).addClass('disabled');
 
                 const formData = new FormData(form);
                 formData.set('submit', pendingSubmit);
@@ -856,11 +910,13 @@ function calcProfitPct(row) {
                     if (!response || !response.success) {
                         formSubmitting = false;
                         allowLeave = false;
-                        $buttons.prop('disabled', false);
+                        invoiceValidationState.hasServerError = true;
+                        invoiceValidationState.serverErrorMessage = (response && response.message) ? response.message : (raw || 'فشل الحفظ');
+                        updateSubmitButtons();
                         Swal.fire({
                             type: 'error',
                             title: 'خطأ',
-                            text: (response && response.message) ? response.message : (raw || 'فشل الحفظ'),
+                            text: invoiceValidationState.serverErrorMessage,
                             confirmButtonText: 'حسناً',
                             showCloseButton: true,
                             allowOutsideClick: true,
@@ -895,7 +951,7 @@ function calcProfitPct(row) {
                 }).fail(function() {
                     formSubmitting = false;
                     allowLeave = false;
-                    $buttons.prop('disabled', false);
+                    $buttons.prop('disabled', false).removeClass('disabled');
                     Swal.fire({
                         type: 'error',
                         title: 'خطأ',
@@ -943,6 +999,38 @@ function calcProfitPct(row) {
             return results ? (results[2] ? decodeURIComponent(results[2].replace(/\+/g, ' ')) : '') : null;
         }
 
+const invoiceValidationState = {
+    hasLineErrors: false,
+    hasEmptyItemsError: false,
+    hasServerError: false,
+    serverErrorMessage: ''
+};
+
+function updateSubmitButtons() {
+    const $buttons = $('#submit, #submit2');
+    if (!$buttons.length) return;
+
+    const hasError = invoiceValidationState.hasLineErrors
+        || invoiceValidationState.hasEmptyItemsError
+        || invoiceValidationState.hasServerError;
+
+    if (hasError) {
+        $buttons.prop('disabled', true).addClass('disabled');
+        let titleMsg = 'لا يمكن الحفظ لوجود أخطاء في الفاتورة';
+        if (invoiceValidationState.hasLineErrors) {
+            titleMsg = 'لا يمكن الحفظ: يرجى تصحيح أخطاء الأصناف (البيع صفر أو الكمية سالبة)';
+        } else if (invoiceValidationState.hasEmptyItemsError) {
+            titleMsg = 'لا يمكن الحفظ: يجب إضافة صنف واحد على الأقل';
+        } else if (invoiceValidationState.hasServerError && invoiceValidationState.serverErrorMessage) {
+            titleMsg = invoiceValidationState.serverErrorMessage;
+        }
+        $buttons.attr('title', titleMsg);
+    } else {
+        $buttons.prop('disabled', false).removeClass('disabled');
+        $buttons.removeAttr('title');
+    }
+}
+
 function rowSalePrice($row) {
     const costBased = (typeof window.usesCostPrice === 'function' && window.usesCostPrice())
         || (typeof window.isPurchaseInvoice === 'function' && window.isPurchaseInvoice());
@@ -956,6 +1044,8 @@ function rowSalePrice($row) {
 function paintInvoiceLineWarnings() {
     const lines = [];
     if (window.BARCODE_PRINT_MODE) {
+        invoiceValidationState.hasLineErrors = false;
+        updateSubmitButtons();
         return lines;
     }
     const costBased = (typeof window.usesCostPrice === 'function' && window.usesCostPrice())
@@ -989,6 +1079,9 @@ function paintInvoiceLineWarnings() {
 
         if (negativeQty) lines.push(name + ': الكمية سالبة');
     });
+
+    invoiceValidationState.hasLineErrors = lines.length > 0;
+    updateSubmitButtons();
 
     let $box = $('#invoiceLineWarnBox');
     if (!$box.length && $('#fatTable').length) {
@@ -1111,12 +1204,16 @@ function handleKeyboardShortcuts() {
     $(document).off('keydown.invoiceNav').on('keydown.invoiceNav', function(event) {
         if (event.key === 'F11') {
             event.preventDefault();
-            $('#submit2').click();
+            if (!$('#submit2').prop('disabled')) {
+                $('#submit2').click();
+            }
             return;
         }
         if (event.key === 'F12') {
             event.preventDefault();
-            $('#submit').click();
+            if (!$('#submit').prop('disabled')) {
+                $('#submit').click();
+            }
             return;
         }
 

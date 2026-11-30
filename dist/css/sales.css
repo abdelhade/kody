@@ -189,3 +189,11 @@ transition: opacity .5s;
 visibility: visible;
 opacity: 1;
 }
+
+#submit:disabled, #submit2:disabled,
+#submit.disabled, #submit2.disabled {
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+    pointer-events: auto !important;
+    filter: grayscale(35%);
+}
