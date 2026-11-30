@@ -189,6 +189,8 @@ $summary_sales_net = 0.0;
 $summary_returns = 0.0;
 $summary_returns_net = 0.0;
 $summary_profit = 0.0;
+$summary_cost_after_returns = 0.0;
+$summary_cost_after_returns_display = '0.00';
 $summary_paid = 0.0;
 $summary_remaining = 0.0;
 // المردود: 11 مردود مبيعات + 10 مردود مشتريات/مرتجع ملابس — مش بيتضاف على المبيعات
@@ -248,11 +250,16 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
     }
 
     require_once __DIR__ . '/classes/ProfitLossCalculator.php';
-    $summary_profit = ProfitLossCalculator::calculate(
+    $profitLossSummary = ProfitLossCalculator::calculate(
         $conn,
         $profitLossStartDate,
         $profitLossEndDateExclusive
-    )['net_profit'];
+    );
+    $summary_profit = $profitLossSummary['net_profit'];
+    $summary_cost_after_returns = $profitLossSummary['net_cost_of_sales'];
+    $summary_cost_after_returns_display = $summary_cost_after_returns < 0
+        ? '(' . number_format(abs($summary_cost_after_returns), 2, '.', '') . ')'
+        : number_format($summary_cost_after_returns, 2, '.', '');
 }
 $summary_net = $summary_sales - $summary_returns;
 $summary_net_after = $summary_sales_net - $summary_returns_net;
@@ -295,6 +302,16 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                             <button type="button" class="btn btn-outline-secondary quick-date" data-range="30">آخر 30 يوم</button>
                             <button type="button" class="btn btn-outline-secondary quick-date" data-range="all">الإجمالي</button>
                         </div>
+                        <?= kody_export_excel_button(
+                            '#operationsTable',
+                            'تقرير_' . $report_name,
+                            'محلل العمل اليومي - ' . $report_name,
+                            [
+                                'class' => 'btn btn-outline-success btn-sm ml-2',
+                                'sheet' => 'العمليات',
+                                'summarySelector' => '#dailySalesSummary',
+                            ]
+                        ) ?>
                     </div>
                     <form action="" method="get" id="filterForm">
                     <?php
@@ -663,6 +680,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                         </div>
                         <?php elseif($q !== 'purchase' && $q !== 'sale_legacy'): ?>
                         <div class="d-flex flex-wrap mt-3 summary-cards" style="gap: 8px;"
+                             id="dailySalesSummary"
                              data-server-summary="1"
                              data-sales="<?= number_format($summary_sales, 2, '.', '') ?>"
                              data-sales-net="<?= number_format($summary_sales_net, 2, '.', '') ?>"
@@ -672,6 +690,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                              data-net-after="<?= number_format($summary_net_after, 2, '.', '') ?>"
                              data-paid="<?= number_format($summary_paid, 2, '.', '') ?>"
                              data-remaining="<?= number_format($summary_remaining, 2, '.', '') ?>"
+                             data-cost-after-returns="<?= $summary_cost_after_returns_display ?>"
                              data-profit="<?= number_format($summary_profit, 2, '.', '') ?>">
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#17a2b8; min-width:130px;">
                                 <small class="d-block">إجمالي المبيعات</small>
@@ -695,11 +714,15 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                 <small class="d-block">إجمالي الآجل (المتبقي)</small>
                                 <strong id="total_remaining_val" style="font-size:1.15rem;"><?= number_format($summary_remaining, 2, '.', '') ?></strong>
                             </div>
+                            <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#dd6b20; min-width:130px;">
+                                <small class="d-block">تكلفة البضاعة بعد المردود</small>
+                                <strong id="total_cost_after_returns_val" style="font-size:1.15rem;"><?= $summary_cost_after_returns_display ?></strong>
+
+                            </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#00796b; min-width:130px;">
                                 <small class="d-block">صافي الربح للفترة</small>
                                 <strong id="total_profit_val" style="font-size:1.15rem;"><?= number_format($summary_profit, 2, '.', '') ?></strong>
-                                <small class="d-block text-muted" style="font-size:.7rem;">حسب قائمة الأرباح والخسائر</small>
-                            </div>
+
                         </div>
                         <?php endif; ?>
                     </div>
@@ -995,6 +1018,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
             setVal("net_sales_val", box.dataset.net || "0.00");
             setVal("total_paid_val", box.dataset.paid || "0.00");
             setVal("total_remaining_val", box.dataset.remaining || "0.00");
+            setVal("total_cost_after_returns_val", box.dataset.costAfterReturns || "0.00");
             setVal("total_profit_val", box.dataset.profit || "0.00");
             return true;
         }

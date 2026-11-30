@@ -195,10 +195,11 @@ class ProfitLossCalculator
         $stmt->execute();
         $cogs = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-        $costOfSales = self::decimalSubtract(
+        $netCostOfSales = self::decimalSubtract(
             (float) ($cogs['total_debit'] ?? 0),
             (float) ($cogs['total_credit'] ?? 0)
         );
+        $costOfSales = $netCostOfSales;
         if ($costOfSales < 0) {
             $costOfSales = 0.0;
         }
@@ -253,6 +254,7 @@ class ProfitLossCalculator
             'revenue_total' => $revenueTotal,
             'net_purchases' => $netPurchases,
             'cost_of_sales' => $costOfSales,
+            'net_cost_of_sales' => $netCostOfSales,
             'effective_cogs' => $effectiveCogs,
             'total_expenses' => $totalExpenses,
             'gross_profit' => $grossProfit,
