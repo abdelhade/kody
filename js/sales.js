@@ -576,9 +576,6 @@ function fillRowUnitSelect($select, fallbackVal, fallbackName) {
             $("#itmval").val('0');
             $("#itmsprice_stg").val('0');
             $("#inputUnitSelect").empty().append('<option value="">اختر وحدة</option>');
-            invoiceValidationState.hasEmptyItemsError = false;
-            invoiceValidationState.hasServerError = false;
-            invoiceValidationState.serverErrorMessage = '';
             updateTotal();
         }
 
@@ -615,6 +612,11 @@ function handleInputChanges() {
     $(document).off('input.rowcalc').on('input.rowcalc', ALL_ROW_INPUTS, function() {
         const row   = $(this).closest('tr');
         const $this = $(this);
+
+        // تحقق لحظي من السعر والكمية لتحديث حالة أزرار الحفظ فوراً دون تأخير
+        if ($this.hasClass('itmprice') || $this.hasClass('itmqty')) {
+            paintInvoiceLineWarnings();
+        }
 
         // "ر. ربح %" → سعر البيع = سعر الشراء × (1 + النسبة/100)  | لا يغيّر سعر الشراء ولا الإجمالي
         if ($this.hasClass('itmprofit_pct')) {
@@ -766,10 +768,6 @@ function calcProfitPct(row) {
             $("#itmrow").on("click", ".deleteRow", function() {
                 const wasActive = $(this).closest("tr").hasClass("item-row-active");
                 $(this).closest("tr").remove();
-                if (invoiceValidationState.hasServerError) {
-                    invoiceValidationState.hasServerError = false;
-                    invoiceValidationState.serverErrorMessage = '';
-                }
                 updateTotal();
                 if (wasActive) {
                     const $firstRow = $("#itmrow tr").first();
@@ -811,27 +809,11 @@ function calcProfitPct(row) {
                 pendingSubmit = this.value || 'save';
             });
 
-            // تفريغ أي أخطاء سيرفر عند تعديل أي حقل بالفاتورة
-            $(document).on('input', '#itmrow .itmqty, #itmrow .itmprice, #itmrow .itmsellprice', function() {
-                if (invoiceValidationState.hasServerError) {
-                    invoiceValidationState.hasServerError = false;
-                    invoiceValidationState.serverErrorMessage = '';
-                }
-                paintInvoiceLineWarnings();
-            });
-
-            $(document).on('input change', '#myForm2 input, #myForm2 select', function() {
-                if (invoiceValidationState.hasServerError) {
-                    invoiceValidationState.hasServerError = false;
-                    invoiceValidationState.serverErrorMessage = '';
-                    updateSubmitButtons();
-                }
-            });
-
             $('#myForm2').on('submit', function(event) {
                 const form = this;
 
-                if ($('#submit').prop('disabled') || $('#submit2').prop('disabled')) {
+                // فقط نمنع Double Submit — الـ click handler بيمنع الضغط على زر معطّل
+                if (invoiceValidationState.isSubmitting) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
                     return false;
@@ -842,6 +824,8 @@ function calcProfitPct(row) {
                     const lines = paintInvoiceLineWarnings();
                     if (lines.length) {
                         event.preventDefault();
+                        formSubmitting = false;
+                        allowLeave = false;
                         $('#invoiceLineWarnBox').show();
                         const html = lines.map(function(text) {
                             return '<div style="text-align:right;margin:4px 0;">' + $('<div>').text(text).html() + '</div>';
@@ -863,6 +847,8 @@ function calcProfitPct(row) {
                     const $validItems = $('#itmrow input[name="itmname[]"]').filter(function() { return !!this.value; });
                     if (!$validItems.length) {
                         event.preventDefault();
+                        formSubmitting = false;
+                        allowLeave = false;
                         invoiceValidationState.hasEmptyItemsError = true;
                         updateSubmitButtons();
                         Swal.fire({
@@ -883,6 +869,7 @@ function calcProfitPct(row) {
                 if (action.indexOf('doadd_invoice.php') === -1) return;
 
                 event.preventDefault();
+                invoiceValidationState.isSubmitting = true;
                 formSubmitting = true;
                 allowLeave = true;
 
@@ -901,6 +888,7 @@ function calcProfitPct(row) {
                     contentType: false,
                     dataType: 'text'
                 }).done(function(raw) {
+                    invoiceValidationState.isSubmitting = false;
                     let response = null;
                     try {
                         response = JSON.parse(raw);
@@ -949,9 +937,10 @@ function calcProfitPct(row) {
                         }
                     });
                 }).fail(function() {
+                    invoiceValidationState.isSubmitting = false;
                     formSubmitting = false;
                     allowLeave = false;
-                    $buttons.prop('disabled', false).removeClass('disabled');
+                    updateSubmitButtons();
                     Swal.fire({
                         type: 'error',
                         title: 'خطأ',
@@ -1003,12 +992,19 @@ const invoiceValidationState = {
     hasLineErrors: false,
     hasEmptyItemsError: false,
     hasServerError: false,
-    serverErrorMessage: ''
+    serverErrorMessage: '',
+    isSubmitting: false
 };
 
 function updateSubmitButtons() {
     const $buttons = $('#submit, #submit2');
     if (!$buttons.length) return;
+
+    // لا يتم تفعيل الزر إطلاقاً أثناء عملية حفظ جارية بالفعل (منع Double Submit والـ Toggle Conflict)
+    if (invoiceValidationState.isSubmitting) {
+        $buttons.prop('disabled', true).addClass('disabled');
+        return;
+    }
 
     const hasError = invoiceValidationState.hasLineErrors
         || invoiceValidationState.hasEmptyItemsError
