@@ -30,7 +30,8 @@
       includeFooter: true,
       includeHeaderMeta: true,
       autoWidth: true,
-      notify: true
+      notify: true,
+      summarySelector: ''
     },
 
     /**
@@ -280,6 +281,28 @@
         });
       }
 
+      if (opts.summarySelector) {
+        var summaryElement = document.querySelector(opts.summarySelector);
+        if (summaryElement) {
+          aoaData.push([]);
+          aoaData.push(['ملخص الإجماليات']);
+          aoaData.push(['البيان', 'الإجمالي', 'التفاصيل']);
+          summaryElement.querySelectorAll('.summary-card').forEach(function (card) {
+            var labels = Array.from(card.querySelectorAll('small'));
+            var value = card.querySelector('strong');
+            var details = labels.slice(1).map(function (label) {
+              return (label.innerText || label.textContent || '').trim();
+            }).filter(Boolean).join(' | ');
+
+            aoaData.push([
+              labels.length ? (labels[0].innerText || labels[0].textContent || '').trim() : '',
+              value ? KodyExcel.cleanCellValue(value) : '',
+              details
+            ]);
+          });
+        }
+      }
+
       // 6. Create Sheet & Workbook
       var ws = XLSX.utils.aoa_to_sheet(aoaData);
 
@@ -470,7 +493,8 @@
             company: $btn.data('company') || $btn.attr('data-company') || '',
             date: $btn.data('date') || $btn.attr('data-date') || '',
             sheetName: $btn.data('sheet') || $btn.attr('data-sheet') || 'البيانات',
-            rtl: $btn.data('rtl') !== false && $btn.data('rtl') !== 'false'
+            rtl: $btn.data('rtl') !== false && $btn.data('rtl') !== 'false',
+            summarySelector: $btn.data('summarySelector') || $btn.attr('data-summary-selector') || ''
           };
 
           self.exportTable(tableEl, options);

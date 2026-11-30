@@ -184,7 +184,7 @@ if (!function_exists('kody_export_excel_button')) {
      * @param string $tableSelector CSS selector for target table (default: '#myTable')
      * @param string $filename Output file name without extension
      * @param string $title Report title to embed in the spreadsheet header
-     * @param array $options Additional options (class, label, icon, company, date, sheet)
+     * @param array $options Additional options (class, label, icon, company, date, sheet, summarySelector)
      * @return string HTML button
      */
     function kody_export_excel_button(string $tableSelector = '#myTable', string $filename = 'تقرير', string $title = '', array $options = []): string
@@ -198,6 +198,7 @@ if (!function_exists('kody_export_excel_button')) {
         $company = $options['company'] ?? '';
         $date = $options['date'] ?? '';
         $sheet = $options['sheet'] ?? '';
+        $summarySelector = $options['summarySelector'] ?? '';
 
         $attrs = ' data-kody-export="true"';
         $attrs .= ' data-table="' . htmlspecialchars($tableSelector, ENT_QUOTES, 'UTF-8') . '"';
@@ -213,6 +214,9 @@ if (!function_exists('kody_export_excel_button')) {
         }
         if ($sheet !== '') {
             $attrs .= ' data-sheet="' . htmlspecialchars($sheet, ENT_QUOTES, 'UTF-8') . '"';
+        }
+        if ($summarySelector !== '') {
+            $attrs .= ' data-summary-selector="' . htmlspecialchars($summarySelector, ENT_QUOTES, 'UTF-8') . '"';
         }
 
         $iconHtml = ($icon !== '') ? '<i class="fas ' . htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') . ' mr-1"></i> ' : '';

@@ -682,6 +682,7 @@ foreach ($rev32_details as $r32d) {
 </div><!-- /content-wrapper -->
 
 <script>
+document.addEventListener('DOMContentLoaded', function() {
 var revenueData = <?= json_encode($revenue_items, JSON_UNESCAPED_UNICODE) ?>;
 var expenseData = <?= json_encode(
     array_map(function($e){ return ['name'=>$e['aname'],'value'=>(float)$e['net_debit']]; },
@@ -780,6 +781,7 @@ document.getElementById('exportExcelPL')?.addEventListener('click', function() {
         headers: ['البند / البيان', 'المبلغ (جنيه)'],
         rows: rows
     });
+});
 });
 </script>
 
