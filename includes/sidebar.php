@@ -566,6 +566,13 @@
               </li>
 
               <li class="nav-item">
+                <a href="multi_journals.php" class="nav-link">
+                  <i class="nav-icon fas fa-list-ol"></i>
+                  <p>كل القيود المتعددة</p>
+                </a>
+              </li>
+
+              <li class="nav-item">
                 <a href="daily_journal.php" class="nav-link">
                   <i class="nav-icon fas fa-list"></i>
                   <p>

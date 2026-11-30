@@ -81,7 +81,7 @@ try {
     );
     $proNum = (string) $proId;
     $stmtHead->bind_param(
-        'iiiiiiisssiiidi',
+        'iiiiiiisssiidi',
         $proId,
         $branchId,
         $proTybe,
