@@ -100,19 +100,21 @@ if ($openingOpId > 0) {
     }
 }
 
-// معرفة الأصناف التي لها حركات أخرى في fat_details (حتى لا نكرر رصيدها كأنه افتتاحي)
-$hasOtherMoves = [];
+// صافي الحركات غير الافتتاحية لكل صنف (لاكتشاف أي رصيد افتتاحي يدوي قديم قبل تشغيل التحديث 060)
+$otherLedgerQty = [];
 $resMoves = $conn->query(
-    "SELECT DISTINCT d.item_id
+    "SELECT d.item_id,
+            COALESCE(SUM(CASE WHEN COALESCE(d.isdeleted, 0) = 0 AND COALESCE(o.isdeleted, 0) = 0
+                              THEN COALESCE(d.qty_in, 0) - COALESCE(d.qty_out, 0)
+                              ELSE 0 END), 0) AS net_qty
      FROM fat_details d
      LEFT JOIN ot_head o ON o.id = COALESCE(NULLIF(d.pro_id, 0), d.fatid)
-     WHERE COALESCE(d.isdeleted, 0) = 0
-       AND COALESCE(o.isdeleted, 0) = 0
-       AND COALESCE(d.fatid, 0) != $openingOpId"
+     WHERE COALESCE(d.fatid, 0) != $openingOpId
+     GROUP BY d.item_id"
 );
 if ($resMoves) {
     while ($mr = $resMoves->fetch_assoc()) {
-        $hasOtherMoves[(int) $mr['item_id']] = true;
+        $otherLedgerQty[(int) $mr['item_id']] = (float) $mr['net_qty'];
     }
 }
 ?>
@@ -229,14 +231,16 @@ if ($resMoves) {
                                     $currentStockQty = isset($row['itmqty']) ? (float) $row['itmqty'] : 0.0;
                                     $currentCostPrice = isset($row['cost_price']) ? (float) $row['cost_price'] : 0.0;
 
+                                    $unledgeredDiff = round($currentStockQty - ($otherLedgerQty[$itmid] ?? 0.0), 3);
+
                                     if (isset($openingMap[$itmid])) {
                                         $recordedOpenQty = $openingMap[$itmid]['qty'];
                                         $initQty = $openingMap[$itmid]['qty'];
                                         $initPrice = $openingMap[$itmid]['price'] > 0 ? $openingMap[$itmid]['price'] : $currentCostPrice;
-                                    } elseif (empty($hasOtherMoves[$itmid]) && abs($currentStockQty) > 0.0001) {
-                                        // أصناف سُجّل لها رصيد يدوي سابقاً بدون حركة في fat_details
+                                    } elseif ($openingOpId === 0 && abs($unledgeredDiff) > 0.001) {
+                                        // فرق قديم مخزّن في myitems.itmqty بدون حركة في fat_details (قبل تشغيل migration 060)
                                         $recordedOpenQty = 0.0;
-                                        $initQty = $currentStockQty;
+                                        $initQty = $unledgeredDiff;
                                         $initPrice = $currentCostPrice;
                                     } else {
                                         $recordedOpenQty = 0.0;
