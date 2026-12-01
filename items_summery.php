@@ -5,21 +5,25 @@
 
 <?php
 // إعداد خيارات الترتيب والـ SQL الآمن
+$netQtyExpr = "COALESCE(SUM(CASE WHEN d.fat_tybe IN (3, 9) THEN d.qty_out WHEN d.fat_tybe = 11 THEN -d.qty_in ELSE 0 END), 0)";
+$netValExpr = "COALESCE(SUM(CASE WHEN d.fat_tybe IN (3, 9) THEN d.det_value WHEN d.fat_tybe = 11 THEN -d.det_value ELSE 0 END), 0)";
+$netProfitExpr = "COALESCE(SUM(d.profit), 0)";
+
 $sortOptions = [
     'qty_desc' => ['label' => 'الأكثر مبيعاً (كمية)', 'sql' => 'ORDER BY total_qty DESC, total_value DESC'],
     'qty_asc' => ['label' => 'الأقل مبيعاً (كمية)', 'sql' => 'ORDER BY total_qty ASC, total_value ASC'],
     'val_desc' => ['label' => 'الأعلى إيراداً (قيمة)', 'sql' => 'ORDER BY total_value DESC, total_qty DESC'],
     'val_asc' => ['label' => 'الأقل إيراداً (قيمة)', 'sql' => 'ORDER BY total_value ASC, total_qty ASC'],
-    'profit_desc' => ['label' => 'الأعلى ربحاً', 'sql' => 'ORDER BY (COALESCE(SUM(d.det_value), 0) - (COALESCE(SUM(d.qty_out), 0) * i.cost_price)) DESC'],
-    'profit_asc' => ['label' => 'الأقل ربحاً', 'sql' => 'ORDER BY (COALESCE(SUM(d.det_value), 0) - (COALESCE(SUM(d.qty_out), 0) * i.cost_price)) ASC'],
-    'margin_desc' => ['label' => 'الأعلى نسبة ربح %', 'sql' => 'ORDER BY (CASE WHEN COALESCE(SUM(d.det_value), 0) > 0 THEN ((COALESCE(SUM(d.det_value), 0) - (COALESCE(SUM(d.qty_out), 0) * i.cost_price)) / COALESCE(SUM(d.det_value), 0)) * 100 ELSE 0 END) DESC'],
-    'margin_asc' => ['label' => 'الأقل نسبة ربح %', 'sql' => 'ORDER BY (CASE WHEN COALESCE(SUM(d.det_value), 0) > 0 THEN ((COALESCE(SUM(d.det_value), 0) - (COALESCE(SUM(d.qty_out), 0) * i.cost_price)) / COALESCE(SUM(d.det_value), 0)) * 100 ELSE 0 END) ASC'],
+    'profit_desc' => ['label' => 'الأعلى ربحاً', 'sql' => "ORDER BY $netProfitExpr DESC"],
+    'profit_asc' => ['label' => 'الأقل ربحاً', 'sql' => "ORDER BY $netProfitExpr ASC"],
+    'margin_desc' => ['label' => 'الأعلى نسبة ربح %', 'sql' => "ORDER BY (CASE WHEN $netValExpr > 0 THEN ($netProfitExpr / $netValExpr) * 100 ELSE 0 END) DESC"],
+    'margin_asc' => ['label' => 'الأقل نسبة ربح %', 'sql' => "ORDER BY (CASE WHEN $netValExpr > 0 THEN ($netProfitExpr / $netValExpr) * 100 ELSE 0 END) ASC"],
     'name_asc' => ['label' => 'اسم الصنف (أ - ي)', 'sql' => 'ORDER BY i.iname ASC'],
     'name_desc' => ['label' => 'اسم الصنف (ي - أ)', 'sql' => 'ORDER BY i.iname DESC'],
     'code_asc' => ['label' => 'الكود (تصاعدي)', 'sql' => 'ORDER BY i.code ASC'],
     'code_desc' => ['label' => 'الكود (تنازلي)', 'sql' => 'ORDER BY i.code DESC'],
-    'avg_price_desc' => ['label' => 'متوسط سعر البيع (الأعلى)', 'sql' => 'ORDER BY (CASE WHEN COALESCE(SUM(d.qty_out), 0) > 0 THEN COALESCE(SUM(d.det_value), 0) / SUM(d.qty_out) ELSE 0 END) DESC'],
-    'avg_price_asc' => ['label' => 'متوسط سعر البيع (الأقل)', 'sql' => 'ORDER BY (CASE WHEN COALESCE(SUM(d.qty_out), 0) > 0 THEN COALESCE(SUM(d.det_value), 0) / SUM(d.qty_out) ELSE 0 END) ASC'],
+    'avg_price_desc' => ['label' => 'متوسط سعر البيع (الأعلى)', 'sql' => "ORDER BY (CASE WHEN $netQtyExpr > 0 THEN $netValExpr / $netQtyExpr ELSE 0 END) DESC"],
+    'avg_price_asc' => ['label' => 'متوسط سعر البيع (الأقل)', 'sql' => "ORDER BY (CASE WHEN $netQtyExpr > 0 THEN $netValExpr / $netQtyExpr ELSE 0 END) ASC"],
     'price1_desc' => ['label' => 'سعر البيع (الأعلى)', 'sql' => 'ORDER BY i.price1 DESC'],
     'price1_asc' => ['label' => 'سعر البيع (الأقل)', 'sql' => 'ORDER BY i.price1 ASC'],
     'cost_desc' => ['label' => 'سعر الشراء المتوسط (الأعلى)', 'sql' => 'ORDER BY i.cost_price DESC'],
@@ -77,7 +81,7 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
     $thClass = 'sortable-col text-center ' . ($isCurrent ? 'table-primary-subtle font-weight-bold' : '');
     
     return '<th class="' . $thClass . '" data-col-idx="' . $colIdx . '" data-type="' . $type . '" data-current-dir="' . $currentDir . '" data-desc-key="' . $descKey . '" data-asc-key="' . $ascKey . '">
-        <a href="' . htmlspecialchars($url) . '" class="sort-link d-flex justify-content-between align-items-center text-nowrap ' . ($isCurrent ? 'font-weight-bold text-primary' : 'text-dark') . '" style="text-decoration:none;" title="انقر للترتيب الشامل لقاعدة البيانات | Shift+نقر للفرز الفوري للصفحة الحالية">
+        <a href="' . htmlspecialchars($url) . '" class="sort-link d-flex justify-content-between align-items-center text-nowrap ' . ($isCurrent ? 'font-weight-bold text-primary' : 'text-dark') . '" style="text-decoration:none;" title="انقر للترتيب">
             <span>' . $title . '</span>
             ' . $icon . '
         </a>
@@ -92,7 +96,7 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
     transition: background-color 0.15s ease;
 }
 .sortable-col:hover {
-    background-color: #f1f5f9 !important;
+    background-color: var(--bg-hover, #f1f5f9) !important;
 }
 .sortable-col .sort-link {
     cursor: pointer;
@@ -104,12 +108,7 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
     text-decoration: none;
 }
 .table-primary-subtle {
-    background-color: #e8f0fe !important;
-}
-.btn-client-active {
-    background-color: #28a745 !important;
-    color: #fff !important;
-    border-color: #28a745 !important;
+    background-color: var(--bg-active, #e8f0fe) !important;
 }
 </style>
 
@@ -173,17 +172,12 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
                         </div>
                     </form>
 
-                    <!-- شريط أدوات الجدول ومعلومات الفرز -->
+                    <!-- شريط معلومات الفرز -->
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
                         <div class="text-muted small">
                             <i class="fas fa-info-circle text-info"></i>
-                            <span>انقر على عنوان أي عمود للترتيب الشامل لقاعدة البيانات.</span>
+                            <span>انقر على عنوان أي عمود للترتيب على مستوى قاعدة البيانات بالكامل.</span>
                             <span class="badge badge-light border ml-1 font-weight-normal">الترتيب الحالي: <strong class="text-primary"><?= htmlspecialchars($sortOptions[$sortBy]['label']) ?></strong></span>
-                        </div>
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary" id="btnClientSortToggle" title="تبديل بين الفرز الشامل (السيرفر) والفرز الفوري (المتصفح للصفحة الحالية)">
-                                <i class="fas fa-bolt text-warning mr-1"></i> <span id="clientSortStatus">تفعيل الفرز الفوري للصفحة الحالية</span>
-                            </button>
                         </div>
                     </div>
 
@@ -237,11 +231,11 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
                                 // جلب الإجمالي لعمل Pagination
                                 $countQuery = "
                                     SELECT COUNT(*) as total FROM (
-                                        SELECT i.id, COALESCE(SUM(d.qty_out), 0) AS total_qty
+                                        SELECT i.id, $netQtyExpr AS total_qty
                                         FROM myitems i 
                                         LEFT JOIN fat_details d ON d.item_id = i.id 
-                                            AND d.isdeleted = 0 
-                                            AND (d.fat_tybe = 9 OR d.fat_tybe = 3)
+                                            AND COALESCE(d.isdeleted, 0) = 0 
+                                            AND d.fat_tybe IN (3, 9, 11)
                                             $dateFilter
                                         WHERE i.isdeleted = 0 $searchFilter
                                         GROUP BY i.id
@@ -257,12 +251,13 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
                                 $query = "
                                     SELECT 
                                         i.id, i.code, i.iname, i.price1, i.cost_price,
-                                        COALESCE(SUM(d.qty_out), 0) AS total_qty,
-                                        COALESCE(SUM(d.det_value), 0) AS total_value
+                                        $netQtyExpr AS total_qty,
+                                        $netValExpr AS total_value,
+                                        $netProfitExpr AS total_profit
                                     FROM myitems i 
                                     LEFT JOIN fat_details d ON d.item_id = i.id 
-                                        AND d.isdeleted = 0 
-                                        AND (d.fat_tybe = 9 OR d.fat_tybe = 3)
+                                        AND COALESCE(d.isdeleted, 0) = 0 
+                                        AND d.fat_tybe IN (3, 9, 11)
                                         $dateFilter
                                     WHERE i.isdeleted = 0 $searchFilter
                                     GROUP BY i.id
@@ -283,14 +278,12 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
                                         $price1 = floatval($rowitm['price1']);
                                         
                                         $price = 0;
-                                        $profit = 0;
-                                        $salesProfit = 0;
+                                        $profit = floatval($rowitm['total_profit']);
+                                        $salesProfit = ($val > 0) ? ($profit / $val) * 100 : 0;
                                         $priceClass = '';
 
                                         if ($qty > 0) {
                                             $price = $val / $qty;
-                                            $profit = ($price - $costPrice) * $qty;
-                                            $salesProfit = ($val > 0) ? ($profit / $val) * 100 : 0;
 
                                             if ($price > $price1) {
                                                 $priceClass = 'bg-success text-white';
@@ -312,7 +305,7 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
                                             <td class="text-center <?= $priceClass ?>" data-sort="<?= $price ?>"><?= number_format($price, 2) ?></td>
                                             <td class="text-center" data-sort="<?= $price1 ?>"><?= number_format($price1, 2) ?></td>
                                             <td class="text-center" data-sort="<?= $costPrice ?>"><?= number_format($costPrice, 2) ?></td>
-                                            <td class="text-center font-weight-bold text-success" data-sort="<?= $profit ?>"><?= number_format($profit, 2) ?></td>
+                                            <td class="text-center font-weight-bold <?= $profit >= 0 ? 'text-success' : 'text-danger' ?>" data-sort="<?= $profit ?>"><?= number_format($profit, 2) ?></td>
                                             <td class="text-center" data-sort="<?= $salesProfit ?>"><?= number_format($salesProfit, 2) ?>%</td>
                                         </tr>
                                 <?php 
@@ -393,93 +386,6 @@ function renderSortTh($colIdx, $type, $title, $descKey, $ascKey, $currentSort, $
 
 <script>
 $(document).ready(function() {
-    var isClientSortMode = false;
-    var $btnToggle = $('#btnClientSortToggle');
-    var $clientSortStatus = $('#clientSortStatus');
-    var $table = $('#itemsSummaryTable');
-
-    // تبديل وضع الفرز الفوري
-    $btnToggle.on('click', function() {
-        isClientSortMode = !isClientSortMode;
-        if (isClientSortMode) {
-            $btnToggle.addClass('btn-client-active').removeClass('btn-outline-secondary');
-            $clientSortStatus.text('الفرز الفوري مفعل (انقر للفرز الفوري بدون إعادة تحميل)');
-            if (window.toastr) {
-                toastr.info('تم تفعيل الفرز الفوري للصفحة الحالية');
-            }
-        } else {
-            $btnToggle.removeClass('btn-client-active').addClass('btn-outline-secondary');
-            $clientSortStatus.text('تفعيل الفرز الفوري للصفحة الحالية');
-            if (window.toastr) {
-                toastr.info('تم الرجوع للفرز الشامل لقاعدة البيانات');
-            }
-        }
-    });
-
-    // معالجة النقر على عناوين الأعمدة
-    $table.find('thead th.sortable-col').on('click', function(e) {
-        // إذا كان الفرز الفوري مفعل أو المستخدم ضاغط Shift/Alt
-        if (isClientSortMode || e.shiftKey || e.altKey) {
-            e.preventDefault();
-            var $th = $(this);
-            var colIdx = parseInt($th.data('col-idx'), 10);
-            var colType = $th.data('type') || 'num';
-            var currentDir = $th.data('current-dir') || '';
-            var nextDir = (currentDir === 'asc') ? 'desc' : 'asc';
-
-            sortCurrentTableRows(colIdx, colType, nextDir);
-
-            // تحديث مؤشرات الأيقونات في الـ thead
-            $table.find('thead th.sortable-col').each(function() {
-                var $header = $(this);
-                $header.removeClass('table-primary-subtle');
-                $header.data('current-dir', '');
-                $header.find('.sort-link').removeClass('font-weight-bold text-primary').addClass('text-dark');
-                $header.find('.sort-indicator')
-                    .attr('class', 'fas fa-sort text-muted sort-indicator ml-1')
-                    .css('opacity', '0.35');
-            });
-
-            $th.addClass('table-primary-subtle');
-            $th.data('current-dir', nextDir);
-            $th.find('.sort-link').addClass('font-weight-bold text-primary').removeClass('text-dark');
-            $th.find('.sort-indicator')
-                .attr('class', 'fas fa-sort-' + (nextDir === 'asc' ? 'up' : 'down') + ' text-primary sort-indicator ml-1')
-                .css('opacity', '1');
-        }
-    });
-
-    // دالة الفرز الفوري للـ DOM
-    function sortCurrentTableRows(colIdx, colType, direction) {
-        var $tbody = $table.find('tbody');
-        var rows = $tbody.find('tr').get();
-
-        if (rows.length <= 1) return;
-
-        rows.sort(function(a, b) {
-            var valA = $(a).children('td').eq(colIdx).attr('data-sort');
-            var valB = $(b).children('td').eq(colIdx).attr('data-sort');
-
-            if (valA === undefined) valA = $(a).children('td').eq(colIdx).text().trim();
-            if (valB === undefined) valB = $(b).children('td').eq(colIdx).text().trim();
-
-            if (colType === 'num') {
-                var numA = parseFloat(valA) || 0;
-                var numB = parseFloat(valB) || 0;
-                return (direction === 'asc') ? (numA - numB) : (numB - numA);
-            } else {
-                var strA = String(valA || '').trim();
-                var strB = String(valB || '').trim();
-                var comp = strA.localeCompare(strB, 'ar', { numeric: true, sensitivity: 'base' });
-                return (direction === 'asc') ? comp : -comp;
-            }
-        });
-
-        $.each(rows, function(index, row) {
-            $tbody.append(row);
-        });
-    }
-
     // مزامنة التغيير في dropdown الترتيب
     $('#sortSelect').on('change', function() {
         $(this).closest('form').submit();

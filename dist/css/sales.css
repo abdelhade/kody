@@ -5,8 +5,8 @@
 }
 
 #itmrow tr.item-row-active > td {
-    background: #e0e7ff !important;
-    box-shadow: inset 3px 0 0 #4B5694;
+    background: var(--accent-soft, #e0e7ff) !important;
+    box-shadow: inset 3px 0 0 var(--accent-color, #4B5694);
 }
 
 /* زر الحذف يملأ الخلية؛ الـ hover يظلل السطر كله */
@@ -29,7 +29,7 @@
     font-weight: 700;
 }
 #itmrow tr:has(.deleteRow:hover) > td {
-    background-color: #fee2e2 !important;
+    background-color: var(--danger-soft, #fee2e2) !important;
     box-shadow: none;
 }
 #itmrow tr:has(.deleteRow:hover) > td.td-delete .deleteRow {
@@ -101,9 +101,9 @@
     left: 0;
     right: 250px;
     z-index: 1020;
-    background: #fff;
-    border-top: 1px solid #e2e8f0;
-    box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.08);
+    background: var(--bg-surface, #fff);
+    border-top: 1px solid var(--border-color, #e2e8f0);
+    box-shadow: var(--shadow-md, 0 -6px 16px rgba(15, 23, 42, 0.08));
     padding: 6px 8px 8px;
 }
 @media (min-width: 992px) {
@@ -122,7 +122,7 @@ body.sales-invoice-page #fatTable thead th {
     position: sticky;
     top: 0;
     z-index: 2;
-    background: #f8fafc;
+    background: var(--bg-surface-alt, #f8fafc);
 }
 @media print {
     .invoice-footer-fixed {
@@ -150,16 +150,16 @@ body.sales-invoice-page #fatTable thead th {
     padding: 6px;
 }
 .select2-search__field {
-    color: #111 !important;
-    background-color: #fff !important;
+    color: var(--text-main, #111) !important;
+    background-color: var(--bg-input, #fff) !important;
     width: 100% !important;
     min-height: 32px;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid var(--border-strong, #cbd5e1) !important;
     border-radius: 4px;
     padding: 4px 8px !important;
 }
 .select2-results__options{
-color:navy;
+color: var(--text-main, #1e293b);
 }
 
 .tool {

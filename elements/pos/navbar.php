@@ -12,7 +12,12 @@
     <li class="nav-item d-none d-sm-inline-block">
       <a href="do/do_logout.php" class="nav-link"><?=$lang_navlogout?></a>
 
-    </li>   
+    </li>
+    <li class="nav-item d-flex align-items-center px-2">
+      <button type="button" class="btn btn-sm theme-toggle-btn" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+        <i class="fas fa-moon" data-theme-icon></i>
+      </button>
+    </li>
   </ul>
 
 

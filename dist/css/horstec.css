@@ -127,14 +127,14 @@
   
   li a, .dropbtn {
     display: inline-block;
-    color: black;
+    color: var(--text-main, #0f172a);
     padding: 14px 16px;
     text-decoration: none;
   }
   
   li a:hover, .horsdropdown:hover .dropbtn {
-    background-color: #ab7d87;
-    color:black;
+    background-color: var(--bg-hover, #f1f5f9);
+    color: var(--text-main, #0f172a);
   }
   
   li.horsdropdown {
@@ -144,21 +144,21 @@
   .horsdropdown-content {
     display: none;
     position: absolute;
-    background-color: #ab7d87;
+    background-color: var(--bg-surface, #ffffff);
     min-width: 160px;
     box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
     z-index: 1;
   }
   
   .horsdropdown-content a {
-    color: black;
+    color: var(--text-main, #0f172a);
     padding: 12px 16px;
     text-decoration: none;
     display: block;
     text-align: left;
   }
   
-  .horsdropdown-content a:hover {background-color: #fcf0d2;}
+  .horsdropdown-content a:hover {background-color: var(--bg-hover, #f1f5f9);}
   
   .horsdropdown:hover .horsdropdown-content {
     display: block;
@@ -169,12 +169,12 @@
   }
 table td{
   font-size: 14px !important;
-  color: #000000;
+  color: var(--text-main, #0f172a);
 }
 .btn:hover{
   rotate: 2px;
 }
 .select2-search__field{
-  color:red !important;
-  background-color: aquamarine !important;
+  color: var(--text-main, #0f172a) !important;
+  background-color: var(--bg-input, #ffffff) !important;
 }

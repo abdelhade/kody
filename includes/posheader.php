@@ -8,6 +8,8 @@ if (!isset($_SESSION['login'])) {
   header('location:index.php');
 }
 include('includes/connect.php');
+require_once __DIR__ . '/theme_helper.php';
+$uiTheme = kody_resolve_theme($rowstg ?? null);
 
 $userid = $_SESSION['userid'];
 $up = $conn->query("SELECT * FROM users where id = $userid ");
@@ -25,7 +27,7 @@ if ($lang == null) {
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 
 <head>
   <meta charset="utf-8">
@@ -67,6 +69,8 @@ if ($lang == null) {
   <link rel="stylesheet" href="plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css">
   <link href="dist/css/hadianime.css" rel="stylesheet">
   <link href="dist/css/horstec.css" rel="stylesheet">
+  <link href="dist/css/themes.css" rel="stylesheet">
+  <script src="assets/js/theme-toggle.js"></script>
  
 
 
@@ -75,22 +79,6 @@ if ($lang == null) {
 <script>console.log('0000000000000000000000000')</script>
   <script src="dist/css/tailwind.js"></script>
   <script>console.log('111111111111111111')</script>
-
-
-
-  <style>
-    .content-wrapper{
-background-color:<?= $rowstg['bodycolor']?>;
-}  
-.nav-link{
-  color:black !important;
-  border:1;
-}
-.content-wrapper{
-  background-color: <?= $rowstg['bodycolor'] ?> ;
-}
-
-</style>
 
   <script src="dist/js/js.js"></script>
 </head>
@@ -108,5 +96,5 @@ background-color:<?= $rowstg['bodycolor']?>;
 </center>
 </div> -->
 
-<body class="" style="font-family: 'Roboto', tahoma;">
+<body class="theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" style="font-family: 'Roboto', tahoma;">
  

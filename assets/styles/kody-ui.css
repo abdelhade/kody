@@ -62,6 +62,52 @@
   --k-transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+html[data-theme="dark"] {
+  --k-primary: #60a5fa;
+  --k-primary-hover: #3b82f6;
+  --k-primary-light: rgba(59, 130, 246, 0.16);
+  --k-primary-text: #93c5fd;
+
+  --k-secondary: #94a3b8;
+  --k-secondary-hover: #cbd5e1;
+  --k-secondary-light: #1e293b;
+
+  --k-success: #34d399;
+  --k-success-hover: #10b981;
+  --k-success-light: rgba(16, 185, 129, 0.16);
+  --k-success-text: #6ee7b7;
+
+  --k-danger: #f87171;
+  --k-danger-hover: #ef4444;
+  --k-danger-light: rgba(239, 68, 68, 0.16);
+  --k-danger-text: #fca5a5;
+
+  --k-warning: #fbbf24;
+  --k-warning-hover: #f59e0b;
+  --k-warning-light: rgba(245, 158, 11, 0.16);
+  --k-warning-text: #fcd34d;
+
+  --k-info: #22d3ee;
+  --k-info-hover: #06b6d4;
+  --k-info-light: rgba(6, 182, 212, 0.16);
+  --k-info-text: #67e8f9;
+
+  --k-bg-body: #0b1120;
+  --k-bg-card: #111827;
+  --k-bg-card-header: #1e293b;
+  --k-border: #273449;
+  --k-border-subtle: #1e293b;
+
+  --k-text-main: #f1f5f9;
+  --k-text-muted: #94a3b8;
+  --k-text-light: #64748b;
+
+  --k-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --k-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  --k-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+  --k-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
+}
+
 /* -------------------------------------------------------------
  * Page Container & Header Component (.k-page-header)
  * ------------------------------------------------------------- */
@@ -202,7 +248,7 @@
  * ------------------------------------------------------------- */
 .k-toolbar {
   padding: 0.85rem 1.25rem;
-  background: #ffffff;
+  background: var(--k-bg-card);
   border-bottom: 1px solid var(--k-border-subtle);
   display: flex;
   align-items: center;
@@ -268,7 +314,7 @@
 }
 
 .k-table thead th {
-  background: #f8fafc;
+  background: var(--k-bg-card-header);
   color: var(--k-text-muted);
   font-weight: 600;
   font-size: 0.825rem;
@@ -289,7 +335,7 @@
 }
 
 .k-table tbody tr:hover td {
-  background-color: #f8fafc;
+  background-color: var(--k-bg-card-header);
 }
 
 .k-table tbody tr:last-child td {
@@ -483,8 +529,8 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--k-secondary-light);
+  color: var(--k-text-light);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -532,7 +578,7 @@
   width: 100%;
   border-radius: var(--k-radius-md);
   border: 1px solid var(--k-border);
-  background: #ffffff;
+  background: var(--k-bg-card);
   color: var(--k-text-main);
   padding: 0.55rem 0.85rem;
   font-size: 0.9rem;
@@ -566,7 +612,7 @@
 .k-switch-slider {
   width: 44px;
   height: 24px;
-  background-color: #cbd5e1;
+  background-color: var(--k-border);
   border-radius: var(--k-radius-full);
   position: relative;
   transition: var(--k-transition);

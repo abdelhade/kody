@@ -57,19 +57,19 @@ endif;
 
 <style>
   .settings-vertical-pills .nav-link {
-    color: #4a5568 !important;
+    color: var(--text-secondary) !important;
     background-color: transparent;
     border-right: 4px solid transparent;
   }
   .settings-vertical-pills .nav-link.active {
-    color: #007bff !important;
-    background-color: #ffffff !important;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    border-right: 4px solid #007bff !important;
+    color: var(--accent-color) !important;
+    background-color: var(--bg-surface) !important;
+    box-shadow: var(--shadow-sm);
+    border-right: 4px solid var(--accent-color) !important;
   }
   .settings-vertical-pills .nav-link:hover:not(.active) {
-    background-color: #e2e8f0 !important;
-    color: #2d3748 !important;
+    background-color: var(--bg-hover) !important;
+    color: var(--text-main) !important;
   }
 </style>
 
@@ -494,12 +494,13 @@ endif;
                     <div class="row">
                       <div class="col-md-6">
                         <div class="form-group">
-                          <label for="bodycolor">اختر السمة الموحدة للنظام</label>
+                          <?php $dbTheme = kody_normalize_theme($rowstg['bodycolor'] ?? '') ?? 'light'; ?>
+                          <label for="bodycolor">الوضع الافتراضي للنظام (Light / Dark)</label>
                           <select class="form-control" id="bodycolor" name="bodycolor">
-                            <option value="solarized_white" <?= (($rowstg['bodycolor'] ?? '') === 'solarized_white') ? 'selected' : '' ?>>Solarized White (فاتح مريح)</option>
-                            <option value="monokai" <?= (($rowstg['bodycolor'] ?? '') === 'monokai') ? 'selected' : '' ?>>Monokai (داكن الكلاسيكي)</option>
-                            <option value="tokyo_night" <?= (($rowstg['bodycolor'] ?? '') === 'tokyo_night') ? 'selected' : '' ?>>Tokyo Night (داكن حديث)</option>
+                            <option value="light" <?= ($dbTheme === 'light') ? 'selected' : '' ?>>الوضع الفاتح (Light)</option>
+                            <option value="dark" <?= ($dbTheme === 'dark') ? 'selected' : '' ?>>الوضع الداكن (Dark)</option>
                           </select>
+                          <small class="form-text text-muted">يمكن لأي مستخدم التبديل السريع من الشريط العلوي في أي وقت.</small>
                         </div>
                       </div>
                       <div class="col-md-6">
@@ -915,6 +916,25 @@ document.addEventListener('DOMContentLoaded', function () {
     if (settingsForm) {
       settingsForm.addEventListener('submit', function () {
         applyUiFont(fontSelect.value);
+      });
+    }
+  }
+
+  // السمة (Light / Dark) — معاينة فورية + مزامنة عند الحفظ
+  var themeSelect = document.getElementById('bodycolor');
+  if (themeSelect && window.KodyTheme) {
+    themeSelect.addEventListener('change', function () {
+      window.KodyTheme.set(this.value);
+    });
+    window.addEventListener('kody:theme-change', function (e) {
+      if (e && e.detail && e.detail.theme) {
+        themeSelect.value = e.detail.theme;
+      }
+    });
+    var mainSettingsForm = document.getElementById('settings-main-form');
+    if (mainSettingsForm) {
+      mainSettingsForm.addEventListener('submit', function () {
+        window.KodyTheme.set(themeSelect.value);
       });
     }
   }

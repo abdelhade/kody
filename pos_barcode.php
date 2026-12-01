@@ -201,7 +201,11 @@ $default_table_pref = isset($_COOKIE['pos_default_table']) && $_COOKIE['pos_defa
             </ul>
 
             <ul class="navbar-nav">
-                <li class="nav-item">
+                <li class="nav-item d-flex align-items-center">
+                    <button type="button" class="btn btn-outline-light btn-sm me-2 theme-toggle-pos" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+                        <i class="fas fa-moon" data-theme-icon></i>
+                    </button>
+
                     <button class="btn btn-outline-light btn-sm me-2" id="fullscreenBtn" title="ملء الشاشة">
                         <i class="fas fa-expand-arrows-alt"></i>
                     </button>

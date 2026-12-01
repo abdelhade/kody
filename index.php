@@ -7,6 +7,7 @@ session_start();
 
 require_once __DIR__ . '/includes/load_env.php';
 require_once __DIR__ . '/includes/db_name.php';
+require_once __DIR__ . '/includes/theme_helper.php';
 require_once __DIR__ . '/classes/Can.php';
 
 // -------------------- إعدادات الداتابيس --------------------
@@ -177,10 +178,22 @@ if ($resuser) {
     $resuser->close();
 }
 
+$loginStg = null;
+try {
+    $resLoginStg = $conn->query("SELECT bodycolor FROM settings WHERE id = 1 LIMIT 1");
+    if ($resLoginStg) {
+        $loginStg = $resLoginStg->fetch_assoc() ?: null;
+        $resLoginStg->close();
+    }
+} catch (Throwable $e) {
+    $loginStg = null;
+}
+$uiTheme = kody_resolve_theme($loginStg);
+
 // إغلاق الاتصال بعد العرض (اتركه مفتوحًا للعمليات إذا لزم)
 ?>
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -196,6 +209,7 @@ if ($resuser) {
   
   <!-- Bootstrap 5 (Local) -->
   <link href="assets/libs/bootstrap5/css/bootstrap.min.css" rel="stylesheet">
+  <script src="assets/js/theme-toggle.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/theme-toggle.js') ?>"></script>
 
   <style>
     :root {
@@ -204,6 +218,72 @@ if ($resuser) {
         --glass-border: rgba(255, 255, 255, 0.6);
         --input-bg: #fff5f5;
         --theme-color: #942C21;
+    }
+
+    html[data-theme="dark"] {
+        color-scheme: dark;
+        --glass-bg: rgba(15, 23, 42, 0.88);
+        --glass-border: rgba(148, 163, 184, 0.22);
+        --input-bg: #1e293b;
+    }
+
+    html[data-theme="dark"] body::before {
+        background: rgba(2, 6, 23, 0.72);
+    }
+
+    html[data-theme="dark"] .login-title {
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] .login-subtitle,
+    html[data-theme="dark"] .form-label,
+    html[data-theme="dark"] .form-check-label {
+        color: #cbd5e1 !important;
+    }
+
+    html[data-theme="dark"] .form-control,
+    html[data-theme="dark"] .form-select {
+        color: #f1f5f9;
+        border-color: #334155;
+    }
+
+    html[data-theme="dark"] .form-control:focus,
+    html[data-theme="dark"] .form-select:focus {
+        background-color: #0f172a;
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] .alert-danger {
+        background-color: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
+    }
+
+    .login-theme-btn {
+        position: fixed;
+        top: 18px;
+        left: 18px;
+        z-index: 30;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(15, 23, 42, 0.45);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .login-theme-btn:hover {
+        transform: scale(1.06);
+        background: rgba(15, 23, 42, 0.7);
+    }
+
+    html[data-theme="dark"] .login-theme-btn .fa-sun {
+        color: #fde047;
     }
 
     body {
@@ -405,7 +485,11 @@ if ($resuser) {
     }
   </style>
 </head>
-<body>
+<body class="theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
+
+<button type="button" class="login-theme-btn" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+    <i class="fas fa-moon" data-theme-icon></i>
+</button>
 
 <!-- Animated Background Elements -->
 <div class="circle circle-1"></div>

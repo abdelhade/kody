@@ -4,12 +4,14 @@ if (!isset($_COOKIE['login'])) {
   header('location:indexmop.php');
 }
 include('includes/connect.php');
+require_once __DIR__ . '/theme_helper.php';
+$uiTheme = kody_resolve_theme($rowstg ?? null);
 $userid = $_COOKIE['login'];
 $up = $conn->query("SELECT * FROM employees where id = $userid ")
 ?>
 <?php include('language/ar.php') ?>
 <!DOCTYPE html>
-<html>
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 
 <head>
   <meta charset="utf-8">
@@ -41,6 +43,7 @@ $up = $conn->query("SELECT * FROM employees where id = $userid ")
   <link rel="stylesheet" href="dist/css/bootstrap-rtl.min.css">
   <!-- Custom style for RTL -->
   <link rel="stylesheet" href="dist/css/custom.css">
+  <link rel="stylesheet" href="dist/css/themes.css">
 
   <style>
     .col-md-4 {
@@ -85,8 +88,9 @@ $up = $conn->query("SELECT * FROM employees where id = $userid ")
     }
   </style>
 
+  <script src="assets/js/theme-toggle.js"></script>
   <script src="dist/js/js.js"></script>
 </head>
 
-<body class="hold-transition sidebar-mini layout-fixed" style="background-image: url('assets/wallpaper/background.jpg');" dir="rtl">
+<body class="hold-transition sidebar-mini layout-fixed theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" dir="rtl">
   <div class="wrapper">

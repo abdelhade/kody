@@ -12,7 +12,7 @@ if(isset($_SESSION['success_message'])){
 ?>
 
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme ?? 'light', ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -41,9 +41,11 @@ if(isset($_SESSION['success_message'])){
     <link href="plugins/select2/css/select2.min.css" rel="stylesheet">
     <link href="plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css" rel="stylesheet">
     <link href="components/pos_clothes/styles.css?v=<?= time() ?>" rel="stylesheet">
+    <link href="dist/css/themes.css?v=<?= (int) @filemtime(__DIR__ . '/dist/css/themes.css') ?>" rel="stylesheet">
+    <script src="assets/js/theme-toggle.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/theme-toggle.js') ?>"></script>
 </head>
 
-<body>
+<body class="theme-<?= htmlspecialchars($uiTheme ?? 'light', ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme ?? 'light', ENT_QUOTES, 'UTF-8') ?>">
     <?php include('components/pos_clothes/header.php'); ?>
 
     <?php if(!empty($success_message)): ?>

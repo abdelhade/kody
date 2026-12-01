@@ -546,10 +546,41 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                         <td data-sort="<?= htmlspecialchars($store_display) ?>"><?= htmlspecialchars($store_display) ?></td>
                                         <td data-sort="<?= htmlspecialchars($emp_display) ?>"><?= htmlspecialchars($emp_display) ?></td>
                                         <td data-sort="<?= htmlspecialchars($driver_display) ?>"><?= htmlspecialchars($driver_display) ?></td>
-                                         <td class="prft" data-sort="<?= (float)$rowop['profit'] ?>"><?= $rowop['profit'] ?></td>
+                                        <?php
+                                        $isInvoiceTypeForView = in_array((int) $tybe, [3, 4, 9, 10, 11, 12, 13, 14, 18], true);
+                                        $canViewInvoiceProfit = false;
+                                        if ($isInvoiceTypeForView) {
+                                            $viewPerms = [InvoiceProcessor::permissionFor((int) $tybe, 'view')];
+                                            if (in_array((int) $tybe, [3, 9, 11, 13, 14], true)) {
+                                                $viewPerms[] = 'reports.sales';
+                                                if ((int) $tybe === 9) {
+                                                    $viewPerms[] = 'sales.view';
+                                                    $viewPerms[] = 'pos.use';
+                                                }
+                                            } elseif (in_array((int) $tybe, [4, 10, 12], true)) {
+                                                $viewPerms[] = 'reports.purchases';
+                                            }
+                                            $canViewInvoiceProfit = Can::any(...array_values(array_unique($viewPerms)));
+                                        }
+                                        $invoiceViewHref = 'invoice_view.php?id=' . (int) $rowop['id'] . '&back=' . rawurlencode((string) ($_SERVER['REQUEST_URI'] ?? 'operations_summary.php'));
+                                        ?>
+                                         <td class="prft" data-sort="<?= (float)$rowop['profit'] ?>">
+                                            <?php if ($canViewInvoiceProfit): ?>
+                                                <a href="<?= htmlspecialchars($invoiceViewHref, ENT_QUOTES, 'UTF-8') ?>" class="text-primary font-weight-bold" title="عرض تفاصيل الفاتورة وأرباح الأصناف">
+                                                    <?= $rowop['profit'] ?>
+                                                </a>
+                                            <?php else: ?>
+                                                <?= $rowop['profit'] ?>
+                                            <?php endif; ?>
+                                         </td>
                                         <td data-sort="<?= htmlspecialchars($user_display) ?>"><?= htmlspecialchars($user_display) ?></td>
                                         <td data-sort="<?= (int)$rowop['id'] ?>">
                                             <?= $rowop['id'] ?>
+                                            <?php if ($canViewInvoiceProfit) { ?>
+                                            <a href="<?= htmlspecialchars($invoiceViewHref, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-sm btn-info" title="عرض الفاتورة وأرباح الأصناف">
+                                                <i class="fa fa-eye"></i>
+                                            </a>
+                                            <?php } ?>
                                             <?php if ($canInvOperations) { ?>
                                             <a href="inv_operations.php?h=<?= md5($proid) ?>&q=<?= $proid ?>&t=<?= md5($tybe) ?>">
                                                 <i class="fa fa-barcode"></i>

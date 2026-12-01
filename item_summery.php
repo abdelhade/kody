@@ -90,18 +90,18 @@
                             <tbody>
                                 <?php
                                 if (isset($_GET['id'])) {
-                                    $where = "item_id = $itmid AND isdeleted = 0";
+                                    $where = "d.item_id = $itmid AND COALESCE(d.isdeleted, 0) = 0 AND COALESCE(o.isdeleted, 0) = 0";
 
                                     if ($filterStoreId > 0) {
-                                        $where .= " AND det_store = " . (int) $filterStoreId;
+                                        $where .= " AND d.det_store = " . (int) $filterStoreId;
                                     }
                                     if (!empty($_GET['from'])) {
                                         $from = preg_replace('/[^0-9\-]/', '', (string) $_GET['from']);
-                                        $where .= " AND crtime >= '" . $conn->real_escape_string($from) . " 00:00:00'";
+                                        $where .= " AND COALESCE(NULLIF(o.pro_date, '0000-00-00'), DATE(d.crtime)) >= '" . $conn->real_escape_string($from) . "'";
                                     }
                                     if (!empty($_GET['to'])) {
                                         $to = preg_replace('/[^0-9\-]/', '', (string) $_GET['to']);
-                                        $where .= " AND crtime <= '" . $conn->real_escape_string($to) . " 23:59:59'";
+                                        $where .= " AND COALESCE(NULLIF(o.pro_date, '0000-00-00'), DATE(d.crtime)) <= '" . $conn->real_escape_string($to) . "'";
                                     }
                                     
                                     // Pagination
@@ -109,45 +109,77 @@
                                     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
                                     $offset = ($page - 1) * $limit;
 
-                                    $resdet = $conn->query("SELECT * FROM fat_details WHERE $where ORDER BY crtime LIMIT $limit OFFSET $offset");
-                                    if ($resdet->num_rows > 0) {
+                                    $fromSql = "FROM fat_details d LEFT JOIN ot_head o ON o.id = COALESCE(NULLIF(d.pro_id, 0), d.fatid)";
+                                    $orderSql = "ORDER BY COALESCE(NULLIF(o.pro_date, '0000-00-00'), DATE(d.crtime)) ASC,
+                                        (CASE WHEN d.pro_tybe = 14 THEN 0 WHEN d.pro_tybe IN (4, 12) THEN 1 ELSE 2 END) ASC,
+                                        d.crtime ASC, d.id ASC";
+                                    $resdet = $conn->query("SELECT d.*, o.pro_date AS doc_date, o.info AS doc_info, COALESCE(NULLIF(o.pro_date, '0000-00-00'), DATE(d.crtime)) AS eff_date $fromSql WHERE $where $orderSql LIMIT $limit OFFSET $offset");
+                                    if ($resdet && $resdet->num_rows > 0) {
                                         $hash = $offset; // بدء العد من الـ offset
                                         while ($rowdet = $resdet->fetch_assoc()) {
                                             $hash++;
                                             $itmid = $rowdet['item_id'];
                                             $storeid = $rowdet['det_store'];
-                                            $protybe_id = $rowdet['pro_tybe'];
+                                            $protybe_id = (int) $rowdet['pro_tybe'];
                                             $datetime = $rowdet['crtime'];
+                                            $effDate = $rowdet['eff_date'] ?: substr((string) $datetime, 0, 10);
+                                            $pro_id = (int) ($rowdet['pro_id'] ?: $rowdet['fatid']);
+                                            $docInfo = (string) ($rowdet['doc_info'] ?? '');
+                                            $isStockOpening = ($protybe_id === 14 && (mb_strpos($docInfo, 'افتتاحي') !== false || mb_strpos($docInfo, 'قفل مدة') !== false));
 
                                             // جلب اسم نوع العملية
                                             $protybe = $conn->query("SELECT pname FROM pro_tybes WHERE id = $protybe_id")->fetch_assoc();
+                                            $typeLabel = $isStockOpening ? 'رصيد افتتاحي مخازن' : (string) ($protybe['pname'] ?? '');
                                             // جلب اسم المخزن
                                             $store = $conn->query("SELECT aname FROM acc_head WHERE id = $storeid")->fetch_assoc();
                                             // جلب الباركود
                                             $iname = $conn->query("SELECT barcode FROM myitems WHERE id = $itmid")->fetch_assoc();
+
+                                            $docEditHref = '';
+                                            if ($isStockOpening && Can::canVisit('items_start_balance.php')) {
+                                                $docEditHref = 'items_start_balance.php';
+                                            } elseif (!$isStockOpening && in_array($protybe_id, [3, 4, 10, 11, 13, 14, 18, 19], true) && Can::canVisit('sales.php?e=' . $pro_id)) {
+                                                $docEditHref = 'sales.php?e=' . $pro_id;
+                                            } elseif ($protybe_id === 9 && Can::canVisit('pos_barcode.php?edit=' . $pro_id)) {
+                                                $docEditHref = 'pos_barcode.php?edit=' . $pro_id;
+                                            }
+                                            $docViewHref = 'invoice_view.php?id=' . $pro_id;
+                                            $rowProfit = (float) ($rowdet['profit'] ?? 0);
                                 ?>
                                             <tr>
                                                 <td><?= $hash ?></td>
-                                                <td><?= $datetime ?></td>
                                                 <td>
-                                                    <a href="<?php
-                                                                $pro_id = $rowdet['pro_id'];
-                                                                if ($protybe_id == 3 || $protybe_id == 4) {
-                                                                    echo "sales.php?e=$pro_id";
-                                                                }
-                                                                ?>">
-                                                        <?= $protybe['pname'] ?>
-                                                    </a>
+                                                    <strong><?= htmlspecialchars((string) $effDate, ENT_QUOTES, 'UTF-8') ?></strong>
+                                                    <?php if (!empty($datetime)): ?>
+                                                        <small class="d-block text-muted"><?= htmlspecialchars((string) $datetime, ENT_QUOTES, 'UTF-8') ?></small>
+                                                    <?php endif; ?>
                                                 </td>
-                                                <td><?= $store['aname'] ?></td>
-                                                <td><?= $iname['barcode'] ?></td>
+                                                <td>
+                                                    <?php if ($docEditHref !== ''): ?>
+                                                        <a href="<?= htmlspecialchars($docEditHref, ENT_QUOTES, 'UTF-8') ?>">
+                                                            <?= htmlspecialchars($typeLabel, ENT_QUOTES, 'UTF-8') ?>
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <?= htmlspecialchars($typeLabel, ENT_QUOTES, 'UTF-8') ?>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td><?= htmlspecialchars((string) ($store['aname'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                                <td><?= htmlspecialchars((string) ($iname['barcode'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                                 <td class="td5"><?= $rowdet['qty_in'] ?></td>
                                                 <td class="td6"><?= $rowdet['qty_out'] ?></td>
                                                 <td class="td7"></td>
                                                 <td><?= $rowdet['price'] ?></td>
                                                 <td><?= $rowdet['cost_price'] ?></td>
-                                                <td><?= $rowdet['profit'] ?></td>
-                                                <td></td>
+                                                <td class="font-weight-bold <?= $rowProfit > 0 ? 'text-success' : ($rowProfit < 0 ? 'text-danger' : 'text-muted') ?>">
+                                                    <?= number_format($rowProfit, 2) ?>
+                                                </td>
+                                                <td>
+                                                    <?php if ($pro_id > 0): ?>
+                                                        <a href="<?= htmlspecialchars($docViewHref, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-xs btn-info" title="عرض الفاتورة وأرباح الأصناف">
+                                                            #<?= $pro_id ?>
+                                                        </a>
+                                                    <?php endif; ?>
+                                                </td>
                                             </tr>
                                 <?php
                                         }
@@ -155,14 +187,16 @@
                                     
                                     // حساب الإجماليات لكل الصفحات
                                     $totals_query = $conn->query("SELECT 
-                                        SUM(qty_in) as total_in, 
-                                        SUM(qty_out) as total_out 
-                                        FROM fat_details 
+                                        SUM(d.qty_in) as total_in, 
+                                        SUM(d.qty_out) as total_out,
+                                        SUM(COALESCE(d.profit, 0)) as total_profit
+                                        $fromSql 
                                         WHERE $where");
                                     $totals = $totals_query->fetch_assoc();
                                     $total_in = $totals['total_in'] ?? 0;
                                     $total_out = $totals['total_out'] ?? 0;
                                     $total_balance = $total_in - $total_out;
+                                    $total_profit = (float) ($totals['total_profit'] ?? 0);
                                 }
                                 ?>
                             </tbody>
@@ -172,8 +206,10 @@
                                     <th><b id="sum_in"></b></th>
                                     <th>إجمالي المنصرف:</th>
                                     <th><b id="sum_out"></b></th>
-                                    <th colspan="2">الرصيد الحالي:</th>
+                                    <th>الرصيد الحالي:</th>
                                     <th class="bg-sky-200"><b id="sum_all"></b></th>
+                                    <th>صافي الربح: <b id="sum_profit" class="<?= ($total_profit ?? 0) >= 0 ? 'text-success' : 'text-danger' ?>"></b></th>
+                                    <th></th>
                                 </tr>
                             </tfoot>
                         </table>
@@ -185,6 +221,7 @@
                             document.getElementById('sum_in').textContent = <?= $total_in ?? 0 ?>;
                             document.getElementById('sum_out').textContent = <?= $total_out ?? 0 ?>;
                             document.getElementById('sum_all').textContent = <?= $total_balance ?? 0 ?>;
+                            document.getElementById('sum_profit').textContent = <?= json_encode(number_format($total_profit ?? 0, 2)) ?>;
                         </script>
                         <?php endif; ?>
                     </div>
@@ -197,7 +234,7 @@
                         <ul class="pagination pagination-sm justify-content-center mb-0">
                             <?php
                             // حساب إجمالي السجلات
-                            $count_query = $conn->query("SELECT COUNT(*) as total FROM fat_details WHERE $where");
+                            $count_query = $conn->query("SELECT COUNT(*) as total $fromSql WHERE $where");
                             $total_items = $count_query->fetch_assoc()['total'];
                             $total_pages = ceil($total_items / $limit);
                             

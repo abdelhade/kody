@@ -206,6 +206,7 @@ return [
     'do/doedit_invoice.php'    => 'custom',
     'do/dodel_invoice.php'     => 'custom',
     'print/print_sales.php'    => $invoiceView,
+    'invoice_view.php'         => 'custom',
     'operations_summary.php'   => ['param' => 'q', 'map' => [
         'sale'            => ['sales.view', 'reports.sales'],
         'sales_order'     => ['sales_orders.view', 'reports.sales'],
@@ -327,7 +328,7 @@ return [
     'get/refresh_acc.php'      => $accountLookup,
     'ajax/account_balance.php' => $accountLookup,
     'start_balance.php'        => 'accounts.opening_balance',
-    'save_start_balance.php'   => 'accounts.opening_balance',
+    'save_start_balance.php'   => 'items.opening_balance',
     'do/doadd_start_balance.php' => 'accounts.opening_balance',
 
     // ===== التأجير =====

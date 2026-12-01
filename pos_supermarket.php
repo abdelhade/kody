@@ -113,6 +113,9 @@ if(isset($_SESSION['success_message'])){
                         <i class="fas fa-user-circle me-1"></i> 
                         <?php echo isset($_SESSION['pos_user_name']) ? htmlspecialchars($_SESSION['pos_user_name']) : 'الكاشير'; ?>
                     </div>
+                    <button type="button" class="btn btn-outline-light btn-sm me-2 theme-toggle-pos" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+                        <i class="fas fa-moon" data-theme-icon></i>
+                    </button>
                     <button class="btn btn-outline-light btn-sm me-2" id="fullscreenBtn" title="ملء الشاشة">
                         <i class="fas fa-expand-arrows-alt"></i>
                     </button>

@@ -11,6 +11,8 @@ if (!isset($_SESSION['login'])) {
 
 // Fix the include path - we're already in the includes directory
 include(__DIR__ . '/connect.php');
+require_once __DIR__ . '/theme_helper.php';
+$uiTheme = kody_resolve_theme($rowstg ?? null);
 
 $userid = $_SESSION['userid'];
 $up = $conn->query("SELECT * FROM users where id = $userid ");
@@ -58,7 +60,7 @@ if (!$language_file_found || $lang == null || $lang == '') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -76,8 +78,7 @@ if (!$language_file_found || $lang == null || $lang == '') {
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f8f9fa;
         }
     </style>
 </head>
-<body>
+<body class="theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">

@@ -113,6 +113,10 @@ if(isset($_SESSION['success_message'])){
                 <?php echo isset($_SESSION['pos_user_name']) ? htmlspecialchars($_SESSION['pos_user_name']) : 'الكاشير'; ?>
             </div>
             
+            <button type="button" class="btn btn-outline-light btn-sm me-1 p-1 px-2 theme-toggle-pos" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+                <i class="fas fa-moon" data-theme-icon></i>
+            </button>
+
             <button type="button" class="btn btn-outline-warning btn-sm me-1 p-1 px-2" data-bs-toggle="modal"
                 data-bs-target="#closeShiftModal" title="إغلاق الشيفت">
                 <i class="fas fa-power-off"></i>

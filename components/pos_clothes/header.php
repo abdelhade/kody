@@ -8,6 +8,9 @@
         </a>
         
         <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-light theme-toggle-pos" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+                <i class="fas fa-moon" data-theme-icon></i>
+            </button>
             <button class="btn btn-sm btn-outline-light" id="fullscreenBtn" onclick="toggleFullscreen()">
                 <i class="fas fa-expand" id="fullscreenIcon"></i>
             </button>

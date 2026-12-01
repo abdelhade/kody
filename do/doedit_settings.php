@@ -33,10 +33,8 @@ $showvisits = (int)($_POST['showvisits'] ?? 0);
 $mfg_shift_batch = (int)($_POST['mfg_shift_batch'] ?? 0) === 1 ? 1 : 0;
 $mfgShiftCol = $conn->query("SHOW COLUMNS FROM settings LIKE 'mfg_shift_batch'");
 $hasMfgShift = $mfgShiftCol && $mfgShiftCol->num_rows > 0;
-$bodycolor = trim($_POST['bodycolor'] ?? 'solarized_white');
-if (!in_array($bodycolor, ['solarized_white', 'monokai', 'tokyo_night'])) {
-    $bodycolor = 'solarized_white';
-}
+require_once __DIR__ . '/../includes/theme_helper.php';
+$bodycolor = kody_normalize_theme(trim((string) ($_POST['bodycolor'] ?? 'light'))) ?? 'light';
 $showpayroll = (int)($_POST['showpayroll'] ?? 0);
 $showpulse = (int)($_POST['showpulse'] ?? 0);
 $acc_rent = (int)($_POST['acc_rent'] ?? 0);

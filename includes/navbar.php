@@ -1,4 +1,4 @@
-<nav class="main-header navbar navbar-expand border-bottom py-2" style="background-color: #ffffff;">
+<nav class="main-header navbar navbar-expand border-bottom py-2">
   <div class="container-fluid d-flex justify-content-between align-items-center">
 
     <!-- يمين: زر إخفاء القائمة الجانبية + قائمة الاختصارات -->
@@ -75,6 +75,9 @@
           <i class="fas fa-database ml-2 text-primary"></i>حفظ نسخة احتياطية
         </button>
         <?php } ?>
+        <button type="button" class="dropdown-item" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
+          <i class="fas fa-moon ml-2 text-muted" data-theme-icon></i><span data-theme-label>الوضع الداكن</span>
+        </button>
         <button type="button" id="fullscreenBtn" class="dropdown-item">
           <i class="fas fa-expand ml-2 text-muted"></i><span id="fullscreenLabel">وضع ملء الشاشة</span>
         </button>

@@ -4,6 +4,8 @@ if (!isset($_SESSION['login'])) {
   header('location:index.php');
 }
 include('includes/../connect.php');
+require_once __DIR__ . '/theme_helper.php';
+$uiTheme = kody_resolve_theme($rowstg ?? null);
 $userid = $_SESSION['userid'];
 $up = $conn->query("SELECT * FROM users where id = $userid ");
 
@@ -20,7 +22,7 @@ if ($lang == null) {
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 
 <head>
   <meta charset="utf-8">
@@ -53,6 +55,7 @@ if ($lang == null) {
   <link rel="stylesheet" href="../dist/css/bootstrap4.2.min.css">
   <!-- Custom style for RTL -->
   <link rel="stylesheet" href="../dist/css/custom.css">
+  <link rel="stylesheet" href="../dist/css/themes.css">
   <link rel="stylesheet" href="../plugins/select2/css/select2.min.css">
   <link rel="stylesheet" href="../plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css">
   <!-- Bootstrap4 Duallistbox -->
@@ -149,8 +152,9 @@ if ($lang == null) {
   
   </style>
 
+  <script src="../assets/js/theme-toggle.js"></script>
   <script src="dist/js/js.js"></script>
 </head>
 <div class="wrapper">
 
-<body class="hold-transition sidebar-mini layout-fixed">
+<body class="hold-transition sidebar-mini layout-fixed theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">

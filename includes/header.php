@@ -13,6 +13,7 @@ header('Content-Type: text/html; charset=utf-8');
 
 require_once __DIR__ . '/connect.php';
 require_once __DIR__ . '/ui_helper.php';
+require_once __DIR__ . '/theme_helper.php';
 
 $userid = isset($_SESSION['userid']) ? (int) $_SESSION['userid'] : 0;
 if ($userid < 1) {
@@ -44,10 +45,7 @@ if (!is_file($langFile)) {
 $lang = $langCode;
 require $langFile;
 
-$bodyColor = isset($rowstg['bodycolor']) ? trim((string) $rowstg['bodycolor']) : '';
-if ($bodyColor === '' || !preg_match('/^#[0-9A-Fa-f]{3,8}$/', $bodyColor)) {
-    $bodyColor = '#f4f4f5';
-}
+$uiTheme = kody_resolve_theme($rowstg ?? null);
 
 $uiFontPresets = [
     'playpen' => "'Playpen Sans Arabic', cursive",
@@ -71,15 +69,17 @@ $sidebarCollapsed = ($sidebarState !== 'open');
 $assetVer = '1';
 foreach ([
     __DIR__ . '/../dist/css/custom.css',
+    __DIR__ . '/../dist/css/themes.css',
     __DIR__ . '/../assets/styles/sidebar-fixes.css',
 ] as $assetFile) {
     if (is_file($assetFile)) {
         $assetVer = (string) max((int) $assetVer, filemtime($assetFile));
     }
 }
+$themeToggleJsVer = is_file(__DIR__ . '/../assets/js/theme-toggle.js') ? (string) filemtime(__DIR__ . '/../assets/js/theme-toggle.js') : '1';
 ?>
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
 
 <head>
   <meta charset="utf-8">
@@ -127,6 +127,7 @@ foreach ([
   <link rel="stylesheet" href="assets/styles/sidebar-fixes.css?v=<?= htmlspecialchars($assetVer, ENT_QUOTES, 'UTF-8') ?>">
   <link rel="stylesheet" href="css/operations_responsive.css?v=<?= htmlspecialchars($assetVer, ENT_QUOTES, 'UTF-8') ?>">
   <link rel="stylesheet" href="assets/styles/kody-ui.css?v=<?= htmlspecialchars($assetVer, ENT_QUOTES, 'UTF-8') ?>">
+  <link rel="stylesheet" href="dist/css/themes.css?v=<?= htmlspecialchars($assetVer, ENT_QUOTES, 'UTF-8') ?>">
 
   <style>
   .card-primary:not(.modern-card) > .card-header {
@@ -153,7 +154,7 @@ foreach ([
     color: #fff !important;
   }
 
-  body .wrapper .main-sidebar .nav-sidebar .nav-link:hover {
+  html[data-theme="light"] .wrapper .main-sidebar .nav-sidebar .nav-link:hover {
     background: linear-gradient(135deg, #eff6ff, #dbeafe) !important;
     color: #1e40af !important;
     transform: translateX(3px) scale(1.02) !important;
@@ -161,23 +162,9 @@ foreach ([
     border-radius: 12px !important;
     transition: all 0.3s ease !important;
   }
-  body .wrapper .main-sidebar .nav-sidebar .nav-link:hover .nav-icon {
+  html[data-theme="light"] .wrapper .main-sidebar .nav-sidebar .nav-link:hover .nav-icon {
     color: #2563eb !important;
     transform: scale(1.15) rotate(5deg) !important;
-  }
-  input:focus {
-    background-color: #eef0fa !important;
-    border-color: #4B5694 !important;
-    box-shadow: 0 0 0 0.2rem rgba(75, 86, 148, 0.25) !important;
-    outline: none !important;
-    transition: all 0.3s ease !important;
-  }
-
-  .content-wrapper {
-    background-color: <?= htmlspecialchars($bodyColor, ENT_QUOTES, 'UTF-8') ?>;
-  }
-  .nav-link {
-    color: #000 !important;
   }
 
   @font-face {
@@ -224,10 +211,11 @@ foreach ([
   }
   </style>
 
+  <script src="assets/js/theme-toggle.js?v=<?= htmlspecialchars($themeToggleJsVer, ENT_QUOTES, 'UTF-8') ?>"></script>
   <script src="dist/modal/modal.js"></script>
   <script src="dist/css/tailwind.js"></script>
   <script src="dist/js/js.js"></script>
 </head>
 
-<body class="hold-transition sidebar-mini<?= $sidebarCollapsed ? ' sidebar-collapse' : '' ?> layout-fixed font-semibold" style="font-family: <?= htmlspecialchars($uiFontFamily, ENT_QUOTES, 'UTF-8') ?>;" data-ui-font="<?= htmlspecialchars($uiFontKey, ENT_QUOTES, 'UTF-8') ?>">
+<body class="hold-transition sidebar-mini<?= $sidebarCollapsed ? ' sidebar-collapse' : '' ?> layout-fixed font-semibold theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" style="font-family: <?= htmlspecialchars($uiFontFamily, ENT_QUOTES, 'UTF-8') ?>;" data-ui-font="<?= htmlspecialchars($uiFontKey, ENT_QUOTES, 'UTF-8') ?>">
   <div class="wrapper">

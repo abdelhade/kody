@@ -123,10 +123,10 @@ function getInvoiceElements() {
 <!-- Load Critical CSS Inline (for faster First Paint) -->
 <style>
     /* Critical CSS - يتم تحميله مباشرة */
-    .content-wrapper { background: #f4f4f5; }
-    .card { border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); background: #fff; }
+    .content-wrapper { background: var(--bg-main, #f1f5f9); }
+    .card { border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1)); background: var(--bg-surface, #fff); }
     .card-body { padding: 1rem; }
-    .bg-neutral-50 { background-color: #EAE0CF; }
+    .bg-neutral-50 { background-color: var(--bg-surface-alt, #EAE0CF); }
     .bg-primary { background-color: #4B5694; }
     .bg-primary-light { background-color: #7288AE; }
     .bg-danger { background-color: #dc2626; }
@@ -138,9 +138,9 @@ function getInvoiceElements() {
         left: 0;
         right: 250px;
         z-index: 1020;
-        background: #fff;
-        border-top: 1px solid #e2e8f0;
-        box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.08);
+        background: var(--bg-surface, #fff);
+        border-top: 1px solid var(--border-color, #e2e8f0);
+        box-shadow: var(--shadow-md, 0 -6px 16px rgba(15, 23, 42, 0.08));
         padding: 6px 8px 8px;
     }
     @media (min-width: 992px) {
