@@ -9,8 +9,13 @@ if (!isset($_SESSION['userid'])) {
 }
 
 require_once __DIR__ . '/../includes/connect.php';
+require_once __DIR__ . '/../includes/cost_recalculate.php';
 
 try {
+    if (hasPendingLegacyOpeningMigration($conn)) {
+        throw new RuntimeException('يوجد أرصدة افتتاحية قديمة للأصناف لم تُحفظ بعد. افتح صفحة الرصيد الافتتاحي للأصناف وراجع الكميات ثم احفظ القيد، حتى لا تضيع الأرصدة.');
+    }
+
     $t1 = microtime(true);
 
     // 1. التأكد من وجود عمود manual_price_edit في myitems

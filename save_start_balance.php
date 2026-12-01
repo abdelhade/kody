@@ -10,7 +10,7 @@ if (!isset($_SESSION['login'])) {
 
 require_once __DIR__ . '/includes/connect.php';
 require_once __DIR__ . '/classes/InvoiceProcessor.php';
-require_once __DIR__ . '/includes/cost_recalculate.php';
+require_once __DIR__ . '/classes/UserDefaults.php';
 
 Can::authorize('items.opening_balance');
 
@@ -23,27 +23,56 @@ const STOCK_OPENING_INFO = 'رصيد افتتاحي مخازن';
 const STOCK_OPENING_CLOSE_INFO = 'أرصدة افتتاحية مخازن (قفل مدة)';
 const STOCK_OPENING_JOURNAL_DETAILS = 'قيد الأرصدة الافتتاحية للمخازن';
 
-$new_qty = $_POST['new_qty'] ?? [];
-$new_price = $_POST['new_price'] ?? [];
-$storeId = isset($_POST['store_id']) ? (int) $_POST['store_id'] : 0;
-$contraAccId = isset($_POST['contra_acc_id']) ? (int) $_POST['contra_acc_id'] : 0;
-$openingDate = trim((string) ($_POST['opening_date'] ?? ''));
+$new_qty = [];
+$new_price = [];
+$storeId = 0;
+$contraAccId = 0;
+$openingDate = '';
+
+$rawBody = file_get_contents('php://input');
+$payload = json_decode($rawBody ?: '', true);
+if (is_array($payload) && isset($payload['lines']) && is_array($payload['lines'])) {
+    foreach ($payload['lines'] as $line) {
+        if (!is_array($line)) {
+            continue;
+        }
+        $itemId = (int) ($line['id'] ?? 0);
+        if ($itemId < 1) {
+            continue;
+        }
+        $new_qty[$itemId] = $line['qty'] ?? 0;
+        $new_price[$itemId] = $line['price'] ?? 0;
+    }
+    $storeId = (int) ($payload['store_id'] ?? 0);
+    $contraAccId = (int) ($payload['contra_acc_id'] ?? 0);
+    $openingDate = trim((string) ($payload['opening_date'] ?? ''));
+} else {
+    $new_qty = $_POST['new_qty'] ?? [];
+    $new_price = $_POST['new_price'] ?? [];
+    $storeId = isset($_POST['store_id']) ? (int) $_POST['store_id'] : 0;
+    $contraAccId = isset($_POST['contra_acc_id']) ? (int) $_POST['contra_acc_id'] : 0;
+    $openingDate = trim((string) ($_POST['opening_date'] ?? ''));
+}
 
 if (!is_array($new_qty) || empty($new_qty)) {
     echo json_encode(['success' => false, 'message' => 'لا توجد بيانات للحفظ'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $openingDate)) {
-    $dateRes = $conn->query(
-        "SELECT MIN(pro_date) AS first_date FROM ot_head
-         WHERE isdeleted = 0 AND pro_date IS NOT NULL AND pro_date > '0000-00-00' AND pro_tybe != 14"
-    );
-    $dateRow = $dateRes ? $dateRes->fetch_assoc() : null;
-    $openingDate = !empty($dateRow['first_date'])
-        ? date('Y-m-d', strtotime($dateRow['first_date'] . ' -1 day'))
-        : date('Y-m-d');
+$itemCountRes = $conn->query('SELECT COUNT(*) AS c FROM myitems WHERE COALESCE(isdeleted, 0) = 0');
+$itemCountRow = $itemCountRes ? $itemCountRes->fetch_assoc() : null;
+$totalItems = (int) ($itemCountRow['c'] ?? 0);
+if ($totalItems > 0 && count($new_qty) < $totalItems) {
+    echo json_encode([
+        'success' => false,
+        'message' => 'لم تصل كل الأصناف (' . count($new_qty) . ' من ' . $totalItems . '). أعد تحميل الصفحة ثم احفظ من غير فلتر بحث حتى لا يتغير رصيد باقي الأصناف.',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
 }
+
+$storeFields = ['store_id' => (string) $storeId];
+UserDefaults::enforce($conn, $storeFields, ['store_id' => 'store']);
+$storeId = (int) $storeFields['store_id'];
 
 // التحقق من المخزن
 if ($storeId <= 0) {
@@ -76,6 +105,27 @@ if (!$stmtContra->get_result()->fetch_assoc()) {
 $stmtContra->close();
 
 $userId = isset($_SESSION['userid']) ? (int) $_SESSION['userid'] : 1;
+
+// تاريخ أول المدة: اليوم السابق لأول حركة ليست رصيدًا افتتاحيًا للمخازن
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $openingDate)) {
+    $infoForDate = STOCK_OPENING_INFO;
+    $infoCloseForDate = STOCK_OPENING_CLOSE_INFO;
+    $dateStmt = $conn->prepare(
+        "SELECT MIN(pro_date) AS first_date
+         FROM ot_head
+         WHERE COALESCE(isdeleted, 0) = 0
+           AND pro_date IS NOT NULL
+           AND pro_date > '0000-00-00'
+           AND NOT (pro_tybe = 14 AND info IN (?, ?))"
+    );
+    $dateStmt->bind_param('ss', $infoForDate, $infoCloseForDate);
+    $dateStmt->execute();
+    $dateRow = $dateStmt->get_result()->fetch_assoc();
+    $dateStmt->close();
+    $openingDate = !empty($dateRow['first_date'])
+        ? date('Y-m-d', strtotime($dateRow['first_date'] . ' -1 day'))
+        : date('Y-m-d');
+}
 $openingCrtime = $openingDate . ' 00:00:00';
 
 $conn->begin_transaction();
@@ -114,6 +164,32 @@ try {
         $opId = (int) $conn->insert_id;
         $stmtNewHead->close();
     }
+
+    // صافي الحركات غير الافتتاحية. الكمية المحفوظة في الصفحة هي الرصيد المطلوب،
+    // فسطر الافتتاح = الرصيد المطلوب − باقي الحركات حتى لا يتضاعف رصيد الكارت.
+    $otherNet = [];
+    $netStmt = $conn->prepare(
+        "SELECT d.item_id,
+                COALESCE(SUM(
+                    CASE
+                        WHEN COALESCE(d.isdeleted, 0) = 0
+                         AND COALESCE(o.isdeleted, 0) = 0
+                         AND COALESCE(NULLIF(d.pro_id, 0), d.fatid, 0) <> ?
+                        THEN COALESCE(d.qty_in, 0) - COALESCE(d.qty_out, 0)
+                        ELSE 0
+                    END
+                ), 0) AS net
+         FROM fat_details d
+         LEFT JOIN ot_head o ON o.id = COALESCE(NULLIF(d.pro_id, 0), d.fatid)
+         GROUP BY d.item_id"
+    );
+    $netStmt->bind_param('i', $opId);
+    $netStmt->execute();
+    $netRes = $netStmt->get_result();
+    while ($netRow = $netRes->fetch_assoc()) {
+        $otherNet[(int) $netRow['item_id']] = (float) $netRow['net'];
+    }
+    $netStmt->close();
 
     // 2. حذف تفاصيل الافتتاحي السابقة (soft-delete) وإدخال البنود الجديدة في fat_details
     $stmtSoftDelDet = $conn->prepare('UPDATE fat_details SET isdeleted = 1 WHERE (fatid = ? OR pro_id = ?) AND isdeleted = 0');
@@ -157,8 +233,9 @@ try {
             continue;
         }
 
-        $qty = round((float) $rawQty, 3);
+        $desiredQty = round((float) $rawQty, 3);
         $price = round(max(0.0, (float) ($new_price[$rawItemId] ?? 0)), 4);
+        $qty = round($desiredQty - ($otherNet[$itemId] ?? 0.0), 3);
 
         if (abs($qty) > 0.0001) {
             $qtyIn = $qty > 0 ? $qty : 0.0;
@@ -325,13 +402,10 @@ try {
 
     $conn->commit();
 
-    // 6. إعادة حساب متوسط التكلفة والأرباح وقيود تكلفة المبيعات بناءً على الرصيد الافتتاحي الجديد
-    $recostOk = recalculateAverageCosts($conn, true);
-
     echo json_encode([
         'success' => true,
-        'message' => 'تم حفظ الأرصدة الافتتاحية (' . $activeLines . ' صنف) وتسجيل الحركة والقيد المحاسبي بقيمة ' . number_format($totalValue, 2)
-            . ($recostOk ? ' وإعادة حساب التكاليف والأرباح.' : '.'),
+        'message' => 'تم نقل الأرصدة لحركة مخزون وتحديث القيد الافتتاحي بتاريخ ' . $openingDate
+            . ' (' . $activeLines . ' صنف) بقيمة ' . number_format($totalValue, 2) . '. رصيد الكارت كما هو.',
         'op_id' => $opId,
         'journal_id' => $journalHeadId,
         'total_value' => $totalValue,

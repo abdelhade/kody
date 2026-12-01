@@ -268,8 +268,7 @@ class PeriodManager
 
         $this->registerDatabase($dbName, $label, null, true);
 
-        $pendingCount = count($mig['results'] ?? []);
-        $suffix = $pendingCount > 0 ? " وتم تطبيق {$pendingCount} تحديث." : ' (لا تحديثات إضافية).';
+        $suffix = $this->formatMigrationSuffix($mig);
 
         return [
             'success' => true,
@@ -278,6 +277,21 @@ class PeriodManager
             'migrations' => $mig,
             'status' => $runner->status(),
         ];
+    }
+
+    private function formatMigrationSuffix(array $mig): string
+    {
+        $pendingCount = count($mig['results'] ?? []);
+        if (empty($mig['success'])) {
+            $suffix = "\n⚠️ تحذير: توقف تطبيق التحديثات التلقائية: " . ($mig['message'] ?? 'خطأ غير معروف');
+            foreach ($mig['results'] ?? [] as $mr) {
+                if (empty($mr['ok']) && !empty($mr['error'])) {
+                    $suffix .= "\n- {$mr['version']}: {$mr['error']}";
+                }
+            }
+            return $suffix . "\nافتح الإعدادات ← قاعدة البيانات وشغّل التحديثات قبل إعادة حساب التكاليف.";
+        }
+        return $pendingCount > 0 ? " وتم تطبيق {$pendingCount} تحديث." : ' (لا تحديثات إضافية).';
     }
 
     /**
@@ -371,8 +385,7 @@ class PeriodManager
         $mig = $runner->runPending();
         $this->ensurePeriodMeta($admin, $dbName, $label ?: $dbName, null);
 
-        $pendingCount = count($mig['results'] ?? []);
-        $suffix = $pendingCount > 0 ? " وتم تطبيق {$pendingCount} تحديث." : ' (لا تحديثات إضافية).';
+        $suffix = $this->formatMigrationSuffix($mig);
 
         return [
             'success' => true,

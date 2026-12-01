@@ -41,6 +41,46 @@ function ensureRecostProcedure(mysqli $conn): void {
 }
 
 /**
+ * فرق كمية على كارت الصنف من غير مستند رصيد افتتاحي مخازن.
+ * إعادة حساب التكلفة تعيد بناء itmqty من الحركات فقط، فلو اشتغلت قبل حفظ
+ * الافتتاحي من الصفحة تضيع الكمية القديمة.
+ *
+ * @param mysqli $conn
+ * @return bool
+ */
+function hasPendingLegacyOpeningMigration(mysqli $conn): bool {
+    $hasOpeningDoc = $conn->query(
+        "SELECT 1 FROM ot_head
+         WHERE pro_tybe = 14
+           AND COALESCE(isdeleted, 0) = 0
+           AND info IN ('رصيد افتتاحي مخازن', 'أرصدة افتتاحية مخازن (قفل مدة)')
+         LIMIT 1"
+    );
+    if ($hasOpeningDoc && $hasOpeningDoc->num_rows > 0) {
+        return false;
+    }
+
+    $diffRes = $conn->query(
+        "SELECT 1
+         FROM myitems m
+         LEFT JOIN fat_details d ON d.item_id = m.id
+         LEFT JOIN ot_head o ON o.id = COALESCE(NULLIF(d.pro_id, 0), d.fatid)
+         WHERE COALESCE(m.isdeleted, 0) = 0
+         GROUP BY m.id
+         HAVING ABS(MAX(COALESCE(m.itmqty, 0)) - COALESCE(SUM(
+             CASE
+                 WHEN COALESCE(d.isdeleted, 0) = 0 AND COALESCE(o.isdeleted, 0) = 0
+                 THEN COALESCE(d.qty_in, 0) - COALESCE(d.qty_out, 0)
+                 ELSE 0
+             END
+         ), 0)) > 0.001
+         LIMIT 1"
+    );
+
+    return $diffRes && $diffRes->num_rows > 0;
+}
+
+/**
  * دالة إعادة حساب متوسط التكلفة والأرباح لجميع الأصناف والفواتير
  *
  * @param mysqli $conn
@@ -49,6 +89,11 @@ function ensureRecostProcedure(mysqli $conn): void {
  */
 function recalculateAverageCosts(mysqli $conn, bool $rebuildCostJournals = false): bool {
     try {
+        if (hasPendingLegacyOpeningMigration($conn)) {
+            error_log('Recost skipped: legacy item qty has no opening document yet; save it from items_start_balance.php first');
+            return false;
+        }
+
         ensureRecostProcedure($conn);
 
         if (!$conn->query("CALL sp_recalculate_costs()")) {

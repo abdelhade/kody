@@ -6,6 +6,15 @@
  */
 class MigrationRunner
 {
+    /**
+     * ملفات موجودة في update/ ومتتشغّلش مع «تحديث قاعدة البيانات».
+     * 060 كان بينشئ قيد أرصدة افتتاحية للمخازن تلقائياً من فرق myitems.itmqty.
+     * في الإنتاج الترحيل يتم من صفحة الرصيد الافتتاحي للأصناف بعد مراجعة الكميات.
+     */
+    private const SKIPPED_VERSIONS = [
+        '060_migrate_items_opening_balance',
+    ];
+
     private mysqli $conn;
     private string $dir;
 
@@ -38,6 +47,9 @@ class MigrationRunner
         foreach ($files as $path) {
             $base = basename($path);
             if (!preg_match('/^(\d{3}_.+)\.sql$/i', $base, $m)) {
+                continue;
+            }
+            if (in_array($m[1], self::SKIPPED_VERSIONS, true)) {
                 continue;
             }
             $list[] = [
