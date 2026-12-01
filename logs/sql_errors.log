@@ -382,3 +382,8 @@ ALTER TABLE `closed...' at line 25 in C:\xampp\htdocs\kody2\update\doupdate.php:
 [2026-11-30 17:01:53] mysqli_sql_exception: Unknown column 'acc1' in 'field list' in C:\xampp\htdocs\kody\do\doedit_multijournal.php:196
 [2026-11-30 20:22:35] mysqli_sql_exception: Table 'arsinik.ot_details' doesn't exist in C:\Users\hadi\.gemini\antigravity\brain\2ec416eb-650c-42f4-aad7-28a928bddac6\scratch\inspect.php:7
 [2026-11-30 20:23:08] mysqli_sql_exception: Table 'arsinik.ot_details' doesn't exist in C:\Users\hadi\.gemini\antigravity\brain\2ec416eb-650c-42f4-aad7-28a928bddac6\scratch\inspect.php:6
+[2026-12-01 13:14:06] mysqli_sql_exception: Reference 'diff_qty' not supported (reference to group function) in D:\xampp\htdocs\kody\scratch_diff.php:19
+[2026-12-01 13:14:16] mysqli_sql_exception: Reference 'diff_qty' not supported (reference to group function) in D:\xampp\htdocs\kody\scratch_diff.php:21
+[2026-12-01 12:16:00] mysqli_sql_exception: Table 'abomalek2.settings' doesn't exist in D:\xampp\htdocs\kody\includes\connect.php:105
+[2026-12-01 12:16:10] mysqli_sql_exception: Table 'abomalek2.settings' doesn't exist in D:\xampp\htdocs\kody\includes\connect.php:105
+[2026-12-01 12:16:31] mysqli_sql_exception: Table 'abomalek2.settings' doesn't exist in D:\xampp\htdocs\kody\includes\connect.php:105
