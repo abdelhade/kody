@@ -168,10 +168,11 @@ class ProfitLossCalculator
             (float) ($purchases['purchase_returns'] ?? 0)
         );
 
+        // تاريخ قيد التكلفة من رأس القيد (jdate = تاريخ الفاتورة)، مش crtime وقت الإنشاء/إعادة البناء
         $cogsTypes = [];
         $cogsValues = [];
         $cogsDateFilter = self::addDateFilter(
-            'je.crtime',
+            'jh.jdate',
             $startDate,
             $endDateExclusive,
             $cogsTypes,
@@ -183,6 +184,7 @@ class ProfitLossCalculator
                 COALESCE(SUM(je.credit), 0) AS total_credit
             FROM journal_entries je
             INNER JOIN acc_head ah ON je.account_id = ah.id
+            INNER JOIN journal_heads jh ON jh.id = je.journal_id AND jh.isdeleted = 0
             WHERE ah.code LIKE '42%'
               AND ah.is_basic = 0
               AND ah.isdeleted = 0

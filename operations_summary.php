@@ -204,11 +204,24 @@ if (!class_exists('InvoiceProcessor')) {
 $receiptType = InvoiceProcessor::ACCOUNTING_TYPES['RECEIPT'];
 $paymentType = InvoiceProcessor::ACCOUNTING_TYPES['PAYMENT'];
 if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !empty($where_clause)) {
+    // التكلفة = كمية × cost_price من بنود الفواتير المفلترة (مبيعات − مردود مبيعات)
+    $sale_cost_sql = "COALESCE((
+            SELECT SUM(fd.qty_out * fd.cost_price) FROM fat_details fd
+            WHERE fd.fatid = ot.id AND fd.isdeleted = 0
+        ), 0)";
+    $return_cost_sql = "COALESCE((
+            SELECT SUM(fd.qty_in * fd.cost_price) FROM fat_details fd
+            WHERE fd.fatid = ot.id AND fd.isdeleted = 0
+        ), 0)";
     $sum_sql = "SELECT
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.pro_value ELSE 0 END), 0) AS sales_total,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.fat_net ELSE 0 END), 0) AS sales_net,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.pro_value ELSE 0 END), 0) AS returns_total,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.fat_net ELSE 0 END), 0) AS returns_net,
+        COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.profit ELSE 0 END), 0)
+          + COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN ot.profit ELSE 0 END), 0) AS profit_net,
+        COALESCE(SUM(CASE WHEN $is_sale_sql THEN $sale_cost_sql ELSE 0 END), 0)
+          - COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN $return_cost_sql ELSE 0 END), 0) AS cost_after_returns,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN
             LEAST(
                 GREATEST(COALESCE((
@@ -237,27 +250,11 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
         $summary_sales_net = (float) $sum_row['sales_net'];
         $summary_returns = (float) $sum_row['returns_total'];
         $summary_returns_net = (float) $sum_row['returns_net'];
+        $summary_profit = (float) $sum_row['profit_net'];
+        $summary_cost_after_returns = (float) $sum_row['cost_after_returns'];
         $summary_paid = (float) $sum_row['paid_total'];
         $summary_remaining = max(0, $summary_sales_net - $summary_returns_net - $summary_paid);
     }
-
-    $profitLossStartDate = $strtdate;
-    $profitLossEndDateExclusive = $enddate !== null
-        ? date('Y-m-d', strtotime($enddate . ' +1 day'))
-        : null;
-    if ($profitLossStartDate === null && $profitLossEndDateExclusive === null) {
-        $profitLossStartDate = $today;
-        $profitLossEndDateExclusive = date('Y-m-d', strtotime($today . ' +1 day'));
-    }
-
-    require_once __DIR__ . '/classes/ProfitLossCalculator.php';
-    $profitLossSummary = ProfitLossCalculator::calculate(
-        $conn,
-        $profitLossStartDate,
-        $profitLossEndDateExclusive
-    );
-    $summary_profit = $profitLossSummary['net_profit'];
-    $summary_cost_after_returns = $profitLossSummary['net_cost_of_sales'];
     $summary_cost_after_returns_display = $summary_cost_after_returns < 0
         ? '(' . number_format(abs($summary_cost_after_returns), 2, '.', '') . ')'
         : number_format($summary_cost_after_returns, 2, '.', '');
@@ -565,12 +562,13 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                         $invoiceViewHref = 'invoice_view.php?id=' . (int) $rowop['id'] . '&back=' . rawurlencode((string) ($_SERVER['REQUEST_URI'] ?? 'operations_summary.php'));
                                         ?>
                                          <td class="prft" data-sort="<?= (float)$rowop['profit'] ?>">
+                                            <?php $profit_display = number_format((float)$rowop['profit'], 2, '.', ''); ?>
                                             <?php if ($canViewInvoiceProfit): ?>
                                                 <a href="<?= htmlspecialchars($invoiceViewHref, ENT_QUOTES, 'UTF-8') ?>" class="text-primary font-weight-bold" title="عرض تفاصيل الفاتورة وأرباح الأصناف">
-                                                    <?= $rowop['profit'] ?>
+                                                    <?= $profit_display ?>
                                                 </a>
                                             <?php else: ?>
-                                                <?= $rowop['profit'] ?>
+                                                <?= $profit_display ?>
                                             <?php endif; ?>
                                          </td>
                                         <td data-sort="<?= htmlspecialchars($user_display) ?>"><?= htmlspecialchars($user_display) ?></td>
@@ -759,9 +757,9 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
 
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#00796b; min-width:130px;">
-                                <small class="d-block">صافي الربح للفترة</small>
+                                <small class="d-block">صافي ربح الفواتير</small>
                                 <strong id="total_profit_val" style="font-size:1.15rem;"><?= number_format($summary_profit, 2, '.', '') ?></strong>
-
+                            </div>
                         </div>
                         <?php endif; ?>
                     </div>

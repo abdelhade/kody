@@ -203,18 +203,19 @@ while ($pd = $res_pd->fetch_assoc()) {
 }
 $stmt_purch_det->close();
 
-// ── 6a. تكلفة البضاعة المباعة - COGS (42%) من journal_entries ──
+// ── 6a. تكلفة البضاعة المباعة - COGS (42%) بتاريخ رأس القيد (jdate) ──
 $stmt_cos = $conn->prepare("
     SELECT
         COALESCE(SUM(je.debit),  0) AS total_debit,
         COALESCE(SUM(je.credit), 0) AS total_credit
     FROM journal_entries je
     INNER JOIN acc_head ah ON je.account_id = ah.id
+    INNER JOIN journal_heads jh ON jh.id = je.journal_id AND jh.isdeleted = 0
     WHERE ah.code LIKE '42%'
       AND ah.is_basic = 0
       AND ah.isdeleted = 0
       AND je.isdeleted = 0
-      AND je.crtime >= ? AND je.crtime < ?
+      AND jh.jdate >= ? AND jh.jdate < ?
 ");
 $stmt_cos->bind_param("ss", $startdate, $enddate_plus1);
 $stmt_cos->execute();
@@ -230,10 +231,12 @@ $stmt_cos_detail = $conn->prepare("
     FROM acc_head ah
     LEFT JOIN journal_entries je ON je.account_id = ah.id
         AND je.isdeleted = 0
-        AND je.crtime >= ? AND je.crtime < ?
+    LEFT JOIN journal_heads jh ON jh.id = je.journal_id AND jh.isdeleted = 0
+        AND jh.jdate >= ? AND jh.jdate < ?
     WHERE ah.code LIKE '42%'
       AND ah.is_basic = 0
       AND ah.isdeleted = 0
+      AND (je.id IS NULL OR jh.id IS NOT NULL)
     GROUP BY ah.id, ah.code, ah.aname
     HAVING ABS(net_debit) > 0.001
     ORDER BY ah.code
