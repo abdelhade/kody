@@ -3,113 +3,110 @@
 <?php include('includes/sidebar.php') ?>
 
 <?php
-// تحديد الفترة الزمنية
-$startdate = isset($_POST['startdate']) ? $_POST['startdate'] : date('Y-01-01');
-$enddate = isset($_POST['enddate']) ? $_POST['enddate'] : date('Y-m-d');
+// تحديد الفترة الزمنية (مع التحقق من صيغة التاريخ)
+$startdate = (isset($_POST['startdate']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['startdate']))
+    ? $_POST['startdate']
+    : date('Y-01-01');
+$enddate = (isset($_POST['enddate']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['enddate']))
+    ? $_POST['enddate']
+    : date('Y-m-d');
 
-// تحديث أرصدة الحسابات بناءً على الفترة المحددة
-// دالة لحساب رصيد حساب معين خلال فترة محددة
-function getAccountBalance($conn, $account_id, $startdate, $enddate) {
-    $sql = "SELECT COALESCE(SUM(debit), 0) as total_debit, COALESCE(SUM(credit), 0) as total_credit 
-            FROM journal_entries 
-            WHERE account_id = ? AND isdeleted = 0 
-            AND DATE(crtime) BETWEEN ? AND ?";
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("iss", $account_id, $startdate, $enddate);
-    $stmt->execute();
-    $result = $stmt->get_result()->fetch_assoc();
-    return $result;
-}
-
-// دالة لحساب رصيد حساب رئيسي (مجموع الحسابات الفرعية)
+// دالة لحساب رصيد حساب رئيسي (مجموع الحسابات الفرعية) حسب تاريخ القيد jdate
 function getParentAccountBalance($conn, $parent_code, $startdate, $enddate) {
-    $sql = "SELECT COALESCE(SUM(je.debit), 0) as total_debit, COALESCE(SUM(je.credit), 0) as total_credit 
+    $sql = "SELECT COALESCE(SUM(je.debit), 0) AS total_debit, COALESCE(SUM(je.credit), 0) AS total_credit
             FROM journal_entries je
+            INNER JOIN journal_heads jh ON jh.id = je.journal_id
             INNER JOIN acc_head ah ON je.account_id = ah.id
-            WHERE ah.code LIKE ? AND ah.isdeleted = 0 AND je.isdeleted = 0
-            AND DATE(je.crtime) BETWEEN ? AND ?";
+            WHERE ah.code LIKE ? AND ah.isdeleted = 0 AND ah.is_basic = 0
+              AND je.isdeleted = 0 AND jh.isdeleted = 0
+              AND jh.jdate BETWEEN ? AND ?";
     $like_code = $parent_code . '%';
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("sss", $like_code, $startdate, $enddate);
     $stmt->execute();
     $result = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
     return $result;
 }
 
-// دالة لجلب الحسابات الفرعية مع أرصدتها
+// دالة لجلب الحسابات الفرعية مع أرصدتها حسب تاريخ القيد jdate
 function getSubAccounts($conn, $parent_code, $startdate, $enddate) {
-    $sql = "SELECT ah.*, 
-            COALESCE((SELECT SUM(je.debit) - SUM(je.credit) FROM journal_entries je WHERE je.account_id = ah.id AND je.isdeleted = 0 AND DATE(je.crtime) BETWEEN ? AND ?), 0) as balance
-            FROM acc_head ah 
+    $sql = "SELECT ah.*,
+            COALESCE((
+                SELECT SUM(je.debit) - SUM(je.credit)
+                FROM journal_entries je
+                INNER JOIN journal_heads jh ON jh.id = je.journal_id
+                WHERE je.account_id = ah.id
+                  AND je.isdeleted = 0
+                  AND jh.isdeleted = 0
+                  AND jh.jdate BETWEEN ? AND ?
+            ), 0) AS balance
+            FROM acc_head ah
             WHERE ah.code LIKE ? AND ah.code != ? AND ah.isdeleted = 0 AND ah.is_basic = 0
             ORDER BY ah.code";
     $like_code = $parent_code . '%';
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("ssss", $startdate, $enddate, $like_code, $parent_code);
     $stmt->execute();
-    return $stmt->get_result();
+    $res = $stmt->get_result();
+    $stmt->close();
+    return $res;
+}
+
+// تنسيق المبلغ المحاسبي مع إظهار القيم السالبة بين قوسين
+function formatBalanceValue(float $amount): string {
+    if ($amount < -0.001) {
+        return '(' . number_format(abs($amount), 2) . ')';
+    }
+    return number_format(abs($amount) < 0.001 ? 0.0 : $amount, 2);
+}
+
+// طباعة صفوف الحسابات الفرعية لقسم محدد
+function renderSubAccountRows($conn, string $parentCode, string $startdate, string $enddate, bool $invertSign = false): void {
+    $rows = getSubAccounts($conn, $parentCode, $startdate, $enddate);
+    while ($row = $rows->fetch_assoc()) {
+        $bal = (float) $row['balance'] * ($invertSign ? -1 : 1);
+        if (abs($bal) <= 0.001) {
+            continue;
+        }
+        $valClass = $bal >= 0 ? 'positive-value' : 'negative-value';
+        ?>
+        <tr>
+            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
+            <td class="account-value <?= $valClass ?>"><?= formatBalanceValue($bal) ?></td>
+        </tr>
+        <?php
+    }
 }
 
 // ======= حساب بنود الميزانية =======
 
 // 1. الأصول الثابتة (11)
 $assets_fixed = getParentAccountBalance($conn, '11', $startdate, $enddate);
-$assets_fixed_balance = $assets_fixed['total_debit'] - $assets_fixed['total_credit'];
+$assets_fixed_balance = (float) $assets_fixed['total_debit'] - (float) $assets_fixed['total_credit'];
 
-// 2. الأصول المتداولة
-// الصناديق (121)
-$funds = getParentAccountBalance($conn, '121', $startdate, $enddate);
-$funds_balance = $funds['total_debit'] - $funds['total_credit'];
+// 2. الأصول المتداولة (12: الصناديق، العملاء، المخازن، البنوك، المدينون، الديليفري...)
+$current_assets = getParentAccountBalance($conn, '12', $startdate, $enddate);
+$current_assets_total = (float) $current_assets['total_debit'] - (float) $current_assets['total_credit'];
 
-// العملاء (122)
-$clients = getParentAccountBalance($conn, '122', $startdate, $enddate);
-$clients_balance = $clients['total_debit'] - $clients['total_credit'];
+// إجمالي الأصول (يشمل أي بنود أخرى تحت 1)
+$all_assets = getParentAccountBalance($conn, '1', $startdate, $enddate);
+$total_assets = (float) $all_assets['total_debit'] - (float) $all_assets['total_credit'];
 
-// المخازن (123)
-$stores = getParentAccountBalance($conn, '123', $startdate, $enddate);
-$stores_balance = $stores['total_debit'] - $stores['total_credit'];
+// 3. الخصوم (21: الموردون، الدائنون، الموظفون...)
+$liabilities = getParentAccountBalance($conn, '21', $startdate, $enddate);
+$total_liabilities = (float) $liabilities['total_credit'] - (float) $liabilities['total_debit'];
 
-// البنوك (124)
-$banks = getParentAccountBalance($conn, '124', $startdate, $enddate);
-$banks_balance = $banks['total_debit'] - $banks['total_credit'];
+// 4. حقوق الملكية (22: رأس المال / الشركاء، الأرباح غير الموزعة...)
+$equity_accounts = getParentAccountBalance($conn, '22', $startdate, $enddate);
+$partners_balance = (float) $equity_accounts['total_credit'] - (float) $equity_accounts['total_debit'];
 
-// المدينون (125)
-$debtors = getParentAccountBalance($conn, '125', $startdate, $enddate);
-$debtors_balance = $debtors['total_debit'] - $debtors['total_credit'];
+// حساب صافي الربح أو الخسارة (كافة الإيرادات 3% - كافة التكاليف والمصروفات 4%)
+$revenues = getParentAccountBalance($conn, '3', $startdate, $enddate);
+$revenues_total = (float) $revenues['total_credit'] - (float) $revenues['total_debit'];
 
-// إجمالي الأصول المتداولة
-$current_assets_total = $funds_balance + $clients_balance + $stores_balance + $banks_balance + $debtors_balance;
-
-// إجمالي الأصول
-$total_assets = $assets_fixed_balance + $current_assets_total;
-
-// 3. الخصوم المتداولة
-// الموردون (211)
-$suppliers = getParentAccountBalance($conn, '211', $startdate, $enddate);
-$suppliers_balance = $suppliers['total_credit'] - $suppliers['total_debit'];
-
-// الدائنون (212)
-$creditors = getParentAccountBalance($conn, '212', $startdate, $enddate);
-$creditors_balance = $creditors['total_credit'] - $creditors['total_debit'];
-
-// الموظفون (213)
-$employees_acc = getParentAccountBalance($conn, '213', $startdate, $enddate);
-$employees_balance = $employees_acc['total_credit'] - $employees_acc['total_debit'];
-
-// إجمالي الخصوم المتداولة
-$total_liabilities = $suppliers_balance + $creditors_balance + $employees_balance;
-
-// 4. حقوق الملكية
-// رأس المال / الشركاء (221)
-$partners = getParentAccountBalance($conn, '221', $startdate, $enddate);
-$partners_balance = $partners['total_credit'] - $partners['total_debit'];
-
-// حساب صافي الربح أو الخسارة (الإيرادات - المصروفات)
-$revenues = getParentAccountBalance($conn, '32', $startdate, $enddate);
-$revenues_total = $revenues['total_credit'] - $revenues['total_debit'];
-
-$expenses = getParentAccountBalance($conn, '44', $startdate, $enddate);
-$expenses_total = $expenses['total_debit'] - $expenses['total_credit'];
+$expenses = getParentAccountBalance($conn, '4', $startdate, $enddate);
+$expenses_total = (float) $expenses['total_debit'] - (float) $expenses['total_credit'];
 
 $net_profit = $revenues_total - $expenses_total;
 
@@ -365,20 +362,10 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                         <i class="fas fa-building"></i> الأصول الثابتة
                     </div>
                     <table class="bs-table">
-                        <?php
-                        $sub_fixed = getSubAccounts($conn, '11', $startdate, $enddate);
-                        while ($row = $sub_fixed->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
+                        <?php renderSubAccountRows($conn, '11', $startdate, $enddate); ?>
                         <tr class="sub-total">
                             <td>إجمالي الأصول الثابتة</td>
-                            <td class="account-value"><?= number_format(abs($assets_fixed_balance), 2) ?></td>
+                            <td class="account-value <?= $assets_fixed_balance < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($assets_fixed_balance) ?></td>
                         </tr>
                     </table>
 
@@ -387,74 +374,10 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                         <i class="fas fa-exchange-alt"></i> الأصول المتداولة
                     </div>
                     <table class="bs-table">
-                        <?php
-                        // الصناديق
-                        $sub_funds = getSubAccounts($conn, '121', $startdate, $enddate);
-                        while ($row = $sub_funds->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // العملاء
-                        $sub_clients = getSubAccounts($conn, '122', $startdate, $enddate);
-                        while ($row = $sub_clients->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // المخازن
-                        $sub_stores = getSubAccounts($conn, '123', $startdate, $enddate);
-                        while ($row = $sub_stores->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // البنوك
-                        $sub_banks = getSubAccounts($conn, '124', $startdate, $enddate);
-                        while ($row = $sub_banks->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // المدينون
-                        $sub_debtors = getSubAccounts($conn, '125', $startdate, $enddate);
-                        while ($row = $sub_debtors->fetch_assoc()) {
-                            if (abs($row['balance']) > 0.001) {
-                                $val_class = $row['balance'] >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($row['balance']), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
+                        <?php renderSubAccountRows($conn, '12', $startdate, $enddate); ?>
                         <tr class="sub-total">
                             <td>إجمالي الأصول المتداولة</td>
-                            <td class="account-value"><?= number_format(abs($current_assets_total), 2) ?></td>
+                            <td class="account-value <?= $current_assets_total < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($current_assets_total) ?></td>
                         </tr>
                     </table>
 
@@ -462,7 +385,7 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                     <table class="bs-table">
                         <tr class="grand-total">
                             <td><i class="fas fa-coins"></i> إجمالي الأصول</td>
-                            <td class="account-value"><?= number_format(abs($total_assets), 2) ?></td>
+                            <td class="account-value <?= $total_assets < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($total_assets) ?></td>
                         </tr>
                     </table>
                 </div>
@@ -474,51 +397,10 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                         <i class="fas fa-file-invoice-dollar"></i> الخصوم المتداولة
                     </div>
                     <table class="bs-table">
-                        <?php
-                        // الموردون
-                        $sub_suppliers = getSubAccounts($conn, '211', $startdate, $enddate);
-                        while ($row = $sub_suppliers->fetch_assoc()) {
-                            $bal = $row['balance'] * -1; // عكس الإشارة للخصوم
-                            if (abs($bal) > 0.001) {
-                                $val_class = $bal >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($bal), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // الدائنون
-                        $sub_creditors = getSubAccounts($conn, '212', $startdate, $enddate);
-                        while ($row = $sub_creditors->fetch_assoc()) {
-                            $bal = $row['balance'] * -1;
-                            if (abs($bal) > 0.001) {
-                                $val_class = $bal >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($bal), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
-                        <?php
-                        // الموظفون
-                        $sub_employees = getSubAccounts($conn, '213', $startdate, $enddate);
-                        while ($row = $sub_employees->fetch_assoc()) {
-                            $bal = $row['balance'] * -1;
-                            if (abs($bal) > 0.001) {
-                                $val_class = $bal >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($bal), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
-
+                        <?php renderSubAccountRows($conn, '21', $startdate, $enddate, true); ?>
                         <tr class="sub-total">
                             <td>إجمالي الخصوم المتداولة</td>
-                            <td class="account-value"><?= number_format(abs($total_liabilities), 2) ?></td>
+                            <td class="account-value <?= $total_liabilities < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($total_liabilities) ?></td>
                         </tr>
                     </table>
 
@@ -527,18 +409,7 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                         <i class="fas fa-landmark"></i> حقوق الملكية
                     </div>
                     <table class="bs-table">
-                        <?php
-                        $sub_partners = getSubAccounts($conn, '221', $startdate, $enddate);
-                        while ($row = $sub_partners->fetch_assoc()) {
-                            $bal = $row['balance'] * -1;
-                            if (abs($bal) > 0.001) {
-                                $val_class = $bal >= 0 ? 'positive-value' : 'negative-value';
-                        ?>
-                        <tr>
-                            <td class="account-name"><?= htmlspecialchars($row['code']) ?> - <?= htmlspecialchars($row['aname']) ?></td>
-                            <td class="account-value <?= $val_class ?>"><?= number_format(abs($bal), 2) ?></td>
-                        </tr>
-                        <?php }} ?>
+                        <?php renderSubAccountRows($conn, '22', $startdate, $enddate, true); ?>
 
                         <tr>
                             <td class="account-name" style="color: <?= $net_profit >= 0 ? '#2f855a' : '#c53030' ?>;">
@@ -546,13 +417,13 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                                 <?= $net_profit >= 0 ? 'صافي الأرباح' : 'صافي الخسائر' ?>
                             </td>
                             <td class="account-value <?= $net_profit >= 0 ? 'positive-value' : 'negative-value' ?>">
-                                <?= number_format(abs($net_profit), 2) ?>
+                                <?= formatBalanceValue($net_profit) ?>
                             </td>
                         </tr>
 
                         <tr class="sub-total">
                             <td>إجمالي حقوق الملكية</td>
-                            <td class="account-value"><?= number_format(abs($total_equity), 2) ?></td>
+                            <td class="account-value <?= $total_equity < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($total_equity) ?></td>
                         </tr>
                     </table>
 
@@ -560,15 +431,15 @@ $company_name = $rowstg['storename'] ?? 'الشركة';
                     <table class="bs-table">
                         <tr class="grand-total">
                             <td><i class="fas fa-balance-scale-right"></i> إجمالي الخصوم وحقوق الملكية</td>
-                            <td class="account-value"><?= number_format(abs($total_liabilities_equity), 2) ?></td>
+                            <td class="account-value <?= $total_liabilities_equity < 0 ? 'negative-value' : '' ?>"><?= formatBalanceValue($total_liabilities_equity) ?></td>
                         </tr>
                     </table>
                 </div>
             </div>
 
             <!-- حالة التوازن -->
-            <?php 
-            $diff = abs($total_assets) - abs($total_liabilities_equity);
+            <?php
+            $diff = $total_assets - $total_liabilities_equity;
             $is_balanced = abs($diff) < 0.01;
             ?>
             <div class="balance-match <?= $is_balanced ? 'matched' : 'unmatched' ?>">
