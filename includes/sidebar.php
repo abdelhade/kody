@@ -707,7 +707,6 @@
           </li>
 
 
-        <?php if (($rowstg['showhr'] ?? 0) == 1) { ?>
             <li class="nav-item has-treeview">
               <a href="#" class="nav-link nav-link-basic">
 
@@ -784,10 +783,8 @@
 
               </ul>
             </li>
-        <?php } ?>
 
 
-        <?php if (($rowstg['showatt'] ?? 0) == 1) { ?>
             <li class="nav-item has-treeview">
               <a href="#" class="nav-link nav-link-basic">
                 <i class="nav-icon fas fa-calendar"></i>
@@ -857,7 +854,6 @@
                   </ul>
                 </li>
 
-                <?php if (($rowstg['showpayroll'] ?? 0) == 1) { ?>
                 <li class="nav-item has-treeview">
                   <a href="#" class="nav-link nav-link-basic">
                     <i class="nav-icon fas fa-coins"></i>
@@ -881,13 +877,10 @@
                     </li>
                   </ul>
                 </li>
-                <?php } ?>
               </ul>
             </li>
-        <?php } ?>
 
 
-        <?php if ($up['tasksindex'] !== '1') { ?>
 
 
 
@@ -1059,7 +1052,6 @@
                 <?php } ?>
                   </ul>
               </li>
-            <?php } ?>
 
 
         <?php if (($rowstg['showcards'] ?? 0) == 1) { ?>
