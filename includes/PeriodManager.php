@@ -157,14 +157,24 @@ class PeriodManager
     public function listPeriods(): array
     {
         $reg = $this->getRegistry();
+        $sessionDb = !empty($_SESSION['active_dbname'])
+            ? (string) $_SESSION['active_dbname']
+            : '';
+        $globalDb = (string) ($reg['current'] ?? $this->currentDb);
         $active = $this->resolveActiveDb();
         foreach ($reg['databases'] as &$db) {
-            $db['is_current'] = ($db['name'] === $active);
-            $db['exists'] = $this->databaseExists($db['name']);
+            $name = (string) ($db['name'] ?? '');
+            $db['is_current'] = ($name === $active); // المختارة فعلياً لهذه الجلسة
+            $db['is_session'] = ($sessionDb !== '' && $name === $sessionDb);
+            $db['is_global'] = ($name === $globalDb);
+            $db['exists'] = $this->databaseExists($name);
+            $db['is_closed'] = !empty($db['closed_at']);
         }
         unset($db);
         return [
             'current' => $active,
+            'session' => $sessionDb !== '' ? $sessionDb : $active,
+            'global' => $globalDb,
             'databases' => $reg['databases'],
         ];
     }
@@ -180,7 +190,13 @@ class PeriodManager
 
     // ─── Switch ─────────────────────────────────────────────────
 
-    public function switchTo(string $dbName): array
+    /**
+     * تبديل القاعدة المختارة لهذه الجلسة.
+     * افتراضياً لا يغيّر المدة الافتراضية للجميع (registry/.env) —
+     * عشان مراجعة مدة قديمة متلخبطش باقي المستخدمين.
+     * مرّر $makeGlobal = true لتعيينها كمدة افتراضية للنظام كله.
+     */
+    public function switchTo(string $dbName, bool $makeGlobal = false): array
     {
         $dbName = $this->sanitizeDbName($dbName);
         $reg = $this->getRegistry();
@@ -192,15 +208,45 @@ class PeriodManager
             throw new RuntimeException("قاعدة البيانات `$dbName` غير موجودة على السيرفر");
         }
 
+        $userId = (int) ($_SESSION['userid'] ?? 0);
+        if ($userId > 0) {
+            $check = $this->adminConnection();
+            if (!$check->select_db($dbName)) {
+                throw new RuntimeException("تعذّر فتح القاعدة `$dbName`");
+            }
+            $stmt = $check->prepare('SELECT `id`, `isdeleted` FROM `users` WHERE `id` = ? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $userRow = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$userRow || (int) ($userRow['isdeleted'] ?? 0) === 1) {
+                    throw new RuntimeException(
+                        "حسابك غير موجود في القاعدة `$dbName` — لا يمكن التبديل إليها بهذا المستخدم"
+                    );
+                }
+            }
+            $check->close();
+        }
+
         $_SESSION['active_dbname'] = $dbName;
-        $reg['current'] = $dbName;
-        $this->saveRegistry($reg);
-        $this->updateEnvDbName($dbName);
+        // إعادة تحميل الصلاحيات من القاعدة الجديدة في الطلب التالي
+        unset($_SESSION['auth']);
+
+        $message = "تم التبديل إلى `$dbName` لهذه الجلسة";
+        if ($makeGlobal) {
+            $reg['current'] = $dbName;
+            $this->saveRegistry($reg);
+            $this->updateEnvDbName($dbName);
+            $message = "تم تعيين `$dbName` كمدة افتراضية للنظام كله";
+        }
 
         return [
             'success' => true,
-            'message' => "تم التبديل إلى `$dbName` — أعد تحميل الصفحة",
+            'message' => $message . ' — جاري إعادة التحميل',
             'current' => $dbName,
+            'global' => $makeGlobal,
+            'session_only' => !$makeGlobal,
         ];
     }
 

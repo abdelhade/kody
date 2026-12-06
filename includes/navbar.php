@@ -49,23 +49,30 @@
         <?php
         $activeDbName = $dbname ?? ($_SESSION['active_dbname'] ?? '');
         $activePeriodLabel = $activeDbName;
+        $globalDbName = '';
         $registryFile = __DIR__ . '/../config/db_registry.json';
-        if ($activeDbName && is_readable($registryFile)) {
+        if (is_readable($registryFile)) {
             $regNav = json_decode((string) file_get_contents($registryFile), true);
-            if (is_array($regNav) && !empty($regNav['databases'])) {
-                foreach ($regNav['databases'] as $dbNav) {
-                    if (($dbNav['name'] ?? '') === $activeDbName) {
-                        $activePeriodLabel = $dbNav['label'] ?: $activeDbName;
-                        break;
+            if (is_array($regNav)) {
+                $globalDbName = (string) ($regNav['current'] ?? '');
+                if ($activeDbName && !empty($regNav['databases'])) {
+                    foreach ($regNav['databases'] as $dbNav) {
+                        if (($dbNav['name'] ?? '') === $activeDbName) {
+                            $activePeriodLabel = $dbNav['label'] ?: $activeDbName;
+                            break;
+                        }
                     }
                 }
             }
         }
         if ($activeDbName):
             $periodTag = Can::canVisit('setting.php') ? 'a' : 'span';
+            $periodHint = ($globalDbName !== '' && $globalDbName !== $activeDbName)
+                ? ' (جلسة — الافتراضي: ' . $globalDbName . ')'
+                : '';
         ?>
-        <<?= $periodTag ?> class="<?= $periodTag === 'a' ? 'dropdown-item' : 'dropdown-item-text' ?>"<?= $periodTag === 'a' ? ' href="setting.php"' : '' ?> title="<?= htmlspecialchars($activePeriodLabel . ' (' . $activeDbName . ')', ENT_QUOTES, 'UTF-8') ?>">
-          <i class="fas fa-calendar-alt ml-2 text-primary"></i><?= htmlspecialchars($activePeriodLabel, ENT_QUOTES, 'UTF-8') ?>
+        <<?= $periodTag ?> class="<?= $periodTag === 'a' ? 'dropdown-item' : 'dropdown-item-text' ?>"<?= $periodTag === 'a' ? ' href="setting.php#tab-database"' : '' ?> title="<?= htmlspecialchars($activePeriodLabel . ' (' . $activeDbName . ')' . $periodHint, ENT_QUOTES, 'UTF-8') ?>">
+          <i class="fas fa-calendar-alt ml-2 text-primary"></i><?= htmlspecialchars($activePeriodLabel, ENT_QUOTES, 'UTF-8') ?><?= $periodHint !== '' ? ' <small class="text-muted">جلسة</small>' : '' ?>
         </<?= $periodTag ?>>
         <div class="dropdown-divider"></div>
         <?php endif; ?>
