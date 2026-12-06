@@ -87,7 +87,7 @@ if (InvoiceProcessor::isBarcodePrint($pro_tybe)) {
         $emp_id = UserDefaults::get($conn, 'emp');
     }
     if ($emp_id <= 0) {
-        $rowEmp = $conn->query("SELECT id FROM acc_head WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0 ORDER BY id LIMIT 1");
+        $rowEmp = $conn->query("SELECT id FROM acc_head WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0 ORDER BY id LIMIT 1");
         $emp_id = $rowEmp && ($r = $rowEmp->fetch_assoc()) ? (int) $r['id'] : 0;
     }
     if ($emp_id <= 0) {

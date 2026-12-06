@@ -29,10 +29,15 @@ if ($sourceId > 0) {
 }
 
 // المجموعات بترتيب الكتالوج: كيانات CRUD (صف بأربع أفعال) + صلاحيات فعل منفردة
+$catalogOrder = array_keys(require __DIR__ . '/includes/rbac_catalog.php');
 $groups = [];
 foreach (Roles::allPermissions($conn) as $p) {
-    $g = &$groups[$p['group_key']];
-    $g['name'] ??= $p['group_name'];
+    $key = (string) ($p['group_key'] ?? '');
+    if ($key === '') {
+        $key = '_other';
+    }
+    $g = &$groups[$key];
+    $g['name'] ??= ($p['group_name'] !== '' ? $p['group_name'] : $key);
     if ($p['action'] !== null && $p['action'] !== '') {
         $entity = substr($p['name'], 0, strrpos($p['name'], '.'));
         $g['crud'][$entity]['label'] = $p['entity_label'];
@@ -42,6 +47,18 @@ foreach (Roles::allPermissions($conn) as $p) {
     }
     unset($g);
 }
+// ترتيب زي السايد بار / الكتالوج عشان بيانات الوظائف والحضور يبانوا في مكانهم
+$ordered = [];
+foreach ($catalogOrder as $key) {
+    if (isset($groups[$key])) {
+        $ordered[$key] = $groups[$key];
+        unset($groups[$key]);
+    }
+}
+foreach ($groups as $key => $g) {
+    $ordered[$key] = $g;
+}
+$groups = $ordered;
 
 $name = $roleRow['name'] ?? '';
 if ($copyId > 0) {

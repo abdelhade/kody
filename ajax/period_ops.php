@@ -26,7 +26,9 @@ try {
 
     if ($action === 'switch') {
         $name = trim((string) ($_POST['db_name'] ?? ''));
-        echo json_encode($pm->switchTo($name));
+        $makeGlobal = !empty($_POST['make_global'])
+            && in_array((string) $_POST['make_global'], ['1', 'true', 'yes'], true);
+        echo json_encode($pm->switchTo($name, $makeGlobal));
         exit;
     }
 

@@ -106,7 +106,7 @@
 
             <select name="emp_id" class="" id="">
                 <?php
-                $resemp = $conn->query("SELECT * FROM `acc_head` WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0;");
+                $resemp = $conn->query("SELECT * FROM `acc_head` WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0;");
                 while ($rowemp = $resemp->fetch_assoc()) {
                     if (($sel = UserDefaults::pick($conn, 'emp', $rowemp['id'], $rowstg['def_pos_employee'] == $rowemp['id'] ? 'selected' : '')) === null) continue; ?>
                 <option <?= $sel ?> value="<?= $rowemp['id'] ?>"><?= $rowemp['aname'] ?></option>

@@ -3,10 +3,10 @@
 /**
  * PeriodManager — تعدد مدد العمل عبر قواعد بيانات منفصلة
  *
- * - سجل مرتبط في config/db_registry.json
+ * - اسم القاعدة الافتراضي مصدره الوحيد: config/db_registry.json (عبر includes/db_name.php)
  * - قفل مدة: إنشاء قاعدة جديدة + نسخ البيانات الأساسية + أرصدة افتتاحية
  * - إنشاء قاعدة فارغة من db/DB.sql
- * - تبديل القاعدة النشطة (session + .env)
+ * - تبديل الجلسة أو تعيين الافتراضي عبر kody_set_session_dbname / kody_set_global_dbname
  */
 class PeriodManager
 {
@@ -63,22 +63,12 @@ class PeriodManager
 
     public function getRegistry(): array
     {
-        $dir = dirname($this->registryPath);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-
-        if (!is_readable($this->registryPath)) {
+        require_once __DIR__ . '/db_name.php';
+        $reg = kody_read_registry();
+        if ($reg === [] || empty($reg['databases'])) {
             $reg = $this->defaultRegistry();
-            $this->saveRegistry($reg);
+            kody_write_registry($reg);
             return $reg;
-        }
-
-        $json = file_get_contents($this->registryPath);
-        $reg = json_decode($json ?: '', true);
-        if (!is_array($reg) || empty($reg['databases'])) {
-            $reg = $this->defaultRegistry();
-            $this->saveRegistry($reg);
         }
 
         // تأكد أن القاعدة الحالية مسجّلة
@@ -91,12 +81,12 @@ class PeriodManager
                 'closed_at' => null,
                 'parent' => null,
             ];
-            $this->saveRegistry($reg);
+            kody_write_registry($reg);
         }
 
         if (empty($reg['current'])) {
             $reg['current'] = $this->currentDb;
-            $this->saveRegistry($reg);
+            kody_write_registry($reg);
         }
 
         return $reg;
@@ -104,18 +94,13 @@ class PeriodManager
 
     public function saveRegistry(array $reg): void
     {
-        $dir = dirname($this->registryPath);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-        file_put_contents(
-            $this->registryPath,
-            json_encode($reg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
-        );
+        require_once __DIR__ . '/db_name.php';
+        kody_write_registry($reg);
     }
 
     public function registerDatabase(string $dbName, string $label = '', ?string $parent = null, bool $makeCurrent = true): void
     {
+        require_once __DIR__ . '/db_name.php';
         $dbName = $this->sanitizeDbName($dbName);
         $label = $label !== '' ? $label : $dbName;
         $reg = $this->getRegistry();
@@ -128,15 +113,12 @@ class PeriodManager
                 'closed_at' => null,
                 'parent' => $parent,
             ];
+            kody_write_registry($reg);
         }
         if ($makeCurrent) {
-            $reg['current'] = $dbName;
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                $_SESSION['active_dbname'] = $dbName;
-            }
-            $this->updateEnvDbName($dbName);
+            kody_set_global_dbname($dbName, $label);
+            kody_set_session_dbname($dbName);
         }
-        $this->saveRegistry($reg);
     }
 
     private function defaultRegistry(): array
@@ -156,31 +138,43 @@ class PeriodManager
 
     public function listPeriods(): array
     {
+        require_once __DIR__ . '/db_name.php';
         $reg = $this->getRegistry();
+        $sessionDb = (string) (kody_session_dbname() ?? '');
+        $globalDb = kody_global_dbname();
         $active = $this->resolveActiveDb();
         foreach ($reg['databases'] as &$db) {
-            $db['is_current'] = ($db['name'] === $active);
-            $db['exists'] = $this->databaseExists($db['name']);
+            $name = (string) ($db['name'] ?? '');
+            $db['is_current'] = ($name === $active); // المختارة فعلياً لهذه الجلسة
+            $db['is_session'] = ($sessionDb !== '' && $name === $sessionDb);
+            $db['is_global'] = ($name === $globalDb);
+            $db['exists'] = $this->databaseExists($name);
+            $db['is_closed'] = !empty($db['closed_at']);
         }
         unset($db);
         return [
             'current' => $active,
+            'session' => $sessionDb !== '' ? $sessionDb : $active,
+            'global' => $globalDb,
             'databases' => $reg['databases'],
         ];
     }
 
     public function resolveActiveDb(): string
     {
-        if (!empty($_SESSION['active_dbname'])) {
-            return (string) $_SESSION['active_dbname'];
-        }
-        $reg = $this->getRegistry();
-        return (string) ($reg['current'] ?? $this->currentDb);
+        require_once __DIR__ . '/db_name.php';
+        return kody_preferred_dbname();
     }
 
     // ─── Switch ─────────────────────────────────────────────────
 
-    public function switchTo(string $dbName): array
+    /**
+     * تبديل القاعدة المختارة لهذه الجلسة.
+     * افتراضياً لا يغيّر المدة الافتراضية للجميع (registry/.env) —
+     * عشان مراجعة مدة قديمة متلخبطش باقي المستخدمين.
+     * مرّر $makeGlobal = true لتعيينها كمدة افتراضية للنظام كله.
+     */
+    public function switchTo(string $dbName, bool $makeGlobal = false): array
     {
         $dbName = $this->sanitizeDbName($dbName);
         $reg = $this->getRegistry();
@@ -192,15 +186,44 @@ class PeriodManager
             throw new RuntimeException("قاعدة البيانات `$dbName` غير موجودة على السيرفر");
         }
 
-        $_SESSION['active_dbname'] = $dbName;
-        $reg['current'] = $dbName;
-        $this->saveRegistry($reg);
-        $this->updateEnvDbName($dbName);
+        $userId = (int) ($_SESSION['userid'] ?? 0);
+        if ($userId > 0) {
+            $check = $this->adminConnection();
+            if (!$check->select_db($dbName)) {
+                throw new RuntimeException("تعذّر فتح القاعدة `$dbName`");
+            }
+            $stmt = $check->prepare('SELECT `id`, `isdeleted` FROM `users` WHERE `id` = ? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $userRow = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$userRow || (int) ($userRow['isdeleted'] ?? 0) === 1) {
+                    throw new RuntimeException(
+                        "حسابك غير موجود في القاعدة `$dbName` — لا يمكن التبديل إليها بهذا المستخدم"
+                    );
+                }
+            }
+            $check->close();
+        }
+
+        require_once __DIR__ . '/db_name.php';
+        kody_set_session_dbname($dbName);
+        // إعادة تحميل الصلاحيات من القاعدة الجديدة في الطلب التالي
+        unset($_SESSION['auth']);
+
+        $message = "تم التبديل إلى `$dbName` لهذه الجلسة";
+        if ($makeGlobal) {
+            kody_set_global_dbname($dbName);
+            $message = "تم تعيين `$dbName` كمدة افتراضية للنظام كله";
+        }
 
         return [
             'success' => true,
-            'message' => "تم التبديل إلى `$dbName` — أعد تحميل الصفحة",
+            'message' => $message . ' — جاري إعادة التحميل',
             'current' => $dbName,
+            'global' => $makeGlobal,
+            'session_only' => !$makeGlobal,
         ];
     }
 
@@ -272,8 +295,11 @@ class PeriodManager
 
         return [
             'success' => true,
-            'message' => "تم إنشاء القاعدة `$dbName` وتفعيلها." . $suffix,
+            'message' => "تم إنشاء القاعدة `$dbName` وتفعيلها." . $suffix
+                . "\nالدخول: المستخدم `admin` — كلمة المرور `1`",
             'database' => $dbName,
+            'default_user' => 'admin',
+            'default_password' => '1',
             'migrations' => $mig,
             'status' => $runner->status(),
         ];
@@ -295,7 +321,8 @@ class PeriodManager
     }
 
     /**
-     * بعد إنشاء قاعدة جديدة من DB.sql: إخفاء الموديولات الاختيارية افتراضياً.
+     * بعد إنشاء قاعدة جديدة من DB.sql: إخفاء الموديولات الاختيارية افتراضياً
+     * وضبط باسورد admin الافتراضي المعروف (الهاش في DB.sql مش موثّق).
      */
     private function applyFreshModuleDefaults(mysqli $conn): void
     {
@@ -317,6 +344,17 @@ class PeriodManager
         }
         if ($sets !== []) {
             $conn->query('UPDATE `settings` SET ' . implode(', ', $sets));
+        }
+
+        // باسورد الدخول الافتراضي للقاعدة الجديدة: admin / 1
+        $adminPass = password_hash('1', PASSWORD_DEFAULT);
+        $stmt = $conn->prepare(
+            "UPDATE `users` SET `password` = ? WHERE `uname` = 'admin' AND (`isdeleted` = 0 OR `isdeleted` IS NULL) LIMIT 1"
+        );
+        if ($stmt) {
+            $stmt->bind_param('s', $adminPass);
+            $stmt->execute();
+            $stmt->close();
         }
     }
 
@@ -479,12 +517,13 @@ class PeriodManager
             'closed_at' => null,
             'parent' => $sourceDb,
         ];
-        $reg['current'] = $newDbName;
         $this->saveRegistry($reg);
 
-        // 6) التبديل للمدة الجديدة
-        $_SESSION['active_dbname'] = $newDbName;
-        $this->updateEnvDbName($newDbName);
+        // 6) التبديل للمدة الجديدة — مصدر واحد عبر db_name.php
+        require_once __DIR__ . '/db_name.php';
+        kody_set_global_dbname($newDbName, $label);
+        kody_set_session_dbname($newDbName);
+        unset($_SESSION['auth']);
 
         return [
             'success' => true,
@@ -808,36 +847,6 @@ class PeriodManager
             }
         }
         return $tables;
-    }
-
-    private function updateEnvDbName(string $dbName): void
-    {
-        $envPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env';
-        if (!is_writable($envPath) && !file_exists($envPath)) {
-            // أنشئ .env بسيط
-            @file_put_contents($envPath, "DB_HOST={$this->dbHost}\nDB_USER={$this->dbUser}\nDB_PASS={$this->dbPass}\nDB_NAME={$dbName}\n");
-            $_ENV['DB_NAME'] = $dbName;
-            putenv("DB_NAME=$dbName");
-            return;
-        }
-        if (!is_readable($envPath)) {
-            $_ENV['DB_NAME'] = $dbName;
-            putenv("DB_NAME=$dbName");
-            return;
-        }
-
-        $content = file_get_contents($envPath);
-        if ($content === false) {
-            return;
-        }
-        if (preg_match('/^DB_NAME\s*=.*$/m', $content)) {
-            $content = preg_replace('/^DB_NAME\s*=.*$/m', 'DB_NAME=' . $dbName, $content, 1);
-        } else {
-            $content = rtrim($content) . "\nDB_NAME=" . $dbName . "\n";
-        }
-        @file_put_contents($envPath, $content);
-        $_ENV['DB_NAME'] = $dbName;
-        putenv("DB_NAME=$dbName");
     }
 
     private function resolveSchemaFile(): string

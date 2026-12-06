@@ -75,7 +75,7 @@
             <div class="col-6">
                 <select name="emp_id" class="form-select form-select-sm" title="الموظف">
                     <?php
-                    $resemp = $conn->query("SELECT * FROM `acc_head` WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0;");
+                    $resemp = $conn->query("SELECT * FROM `acc_head` WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0;");
                     while ($rowemp = $resemp->fetch_assoc()) {
                         if (($sel = UserDefaults::pick($conn, 'emp', $rowemp['id'], $rowstg['def_pos_employee'] == $rowemp['id'] ? 'selected' : '', !isset($_GET['edit']))) === null) continue; ?>
                         <option <?= $sel ?> 

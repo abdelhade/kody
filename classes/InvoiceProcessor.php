@@ -1020,31 +1020,172 @@ class InvoiceProcessor {
     }
 
     /**
-     * إعادة حساب ربح الفاتورة من البنود وتحديث ot_head.profit
+     * إعادة حساب ربح البنود من السعر/التكلفة/خصم السطر،
+     * ثم توزيع خصم وإضافات رأس الفاتورة نسبيًا حسب قيمة كل بند (det_value)،
+     * وتحديث fat_details.profit و ot_head.profit.
+     * آمنة للتكرار: بتعيد الحساب من المكوّنات مش من الربح المخزّن.
      */
     public static function recalcProfit(mysqli $conn, int $invoiceId): float
     {
-        $stmt = $conn->prepare(
-            'SELECT COALESCE(SUM(profit), 0) AS tprofit
-             FROM fat_details
-             WHERE (fatid = ? OR pro_id = ?) AND isdeleted = 0'
-        );
-        if (!$stmt) {
-            throw new Exception('فشل تحضير حساب الربح: ' . $conn->error);
+        $invoiceId = (int) $invoiceId;
+        if ($invoiceId <= 0) {
+            return 0.0;
         }
-        $stmt->bind_param('ii', $invoiceId, $invoiceId);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
 
-        $profit = (float) ($row['tprofit'] ?? 0);
-        $stmt = $conn->prepare('UPDATE ot_head SET profit = ?, crtime = crtime WHERE id = ?');
-        if ($stmt) {
-            $stmt->bind_param('di', $profit, $invoiceId);
-            $stmt->execute();
-            $stmt->close();
+        $stmtHead = $conn->prepare(
+            'SELECT pro_tybe,
+                    COALESCE(fat_disc, 0) AS fat_disc,
+                    COALESCE(fat_plus, 0) AS fat_plus,
+                    COALESCE(fat_total, 0) AS fat_total
+             FROM ot_head
+             WHERE id = ? AND COALESCE(isdeleted, 0) = 0
+             LIMIT 1'
+        );
+        if (!$stmtHead) {
+            throw new Exception('فشل تحضير قراءة رأس الفاتورة للربح: ' . $conn->error);
         }
-        return $profit;
+        $stmtHead->bind_param('i', $invoiceId);
+        $stmtHead->execute();
+        $head = $stmtHead->get_result()->fetch_assoc();
+        $stmtHead->close();
+        if (!$head) {
+            return 0.0;
+        }
+
+        $proTybe = (int) ($head['pro_tybe'] ?? 0);
+        $fatDisc = (float) ($head['fat_disc'] ?? 0);
+        $fatPlus = (float) ($head['fat_plus'] ?? 0);
+        $fatTotal = (float) ($head['fat_total'] ?? 0);
+        $headerAdj = $fatPlus - $fatDisc;
+
+        $salesTypes = [
+            self::INVOICE_TYPES['SALES'],
+            self::INVOICE_TYPES['POS'],
+            self::INVOICE_TYPES['OFFER'],
+            self::INVOICE_TYPES['SALES_ORDER'],
+        ];
+        $returnTypes = [
+            self::INVOICE_TYPES['SALES_RETURN'],
+        ];
+        $isSales = in_array($proTybe, $salesTypes, true);
+        $isReturn = in_array($proTybe, $returnTypes, true);
+        if (!$isSales && !$isReturn) {
+            // أنواع بلا ربح بنود: صفّر رأس الربح من مجموع البنود الحالي
+            $stmtSum = $conn->prepare(
+                'SELECT COALESCE(SUM(profit), 0) AS tprofit
+                 FROM fat_details
+                 WHERE (fatid = ? OR pro_id = ?) AND COALESCE(isdeleted, 0) = 0'
+            );
+            if (!$stmtSum) {
+                throw new Exception('فشل تحضير مجموع الربح: ' . $conn->error);
+            }
+            $stmtSum->bind_param('ii', $invoiceId, $invoiceId);
+            $stmtSum->execute();
+            $profit = (float) (($stmtSum->get_result()->fetch_assoc()['tprofit'] ?? 0));
+            $stmtSum->close();
+            $stmtUp = $conn->prepare('UPDATE ot_head SET profit = ?, crtime = crtime WHERE id = ?');
+            if ($stmtUp) {
+                $stmtUp->bind_param('di', $profit, $invoiceId);
+                $stmtUp->execute();
+                $stmtUp->close();
+            }
+            return $profit;
+        }
+
+        $stmtLines = $conn->prepare(
+            'SELECT id,
+                    COALESCE(det_value, 0) AS det_value,
+                    COALESCE(qty_in, 0) AS qty_in,
+                    COALESCE(qty_out, 0) AS qty_out,
+                    COALESCE(price, 0) AS price,
+                    COALESCE(cost_price, 0) AS cost_price,
+                    COALESCE(discount, 0) AS discount
+             FROM fat_details
+             WHERE (fatid = ? OR pro_id = ?) AND COALESCE(isdeleted, 0) = 0
+             ORDER BY id ASC'
+        );
+        if (!$stmtLines) {
+            throw new Exception('فشل تحضير بنود الربح: ' . $conn->error);
+        }
+        $stmtLines->bind_param('ii', $invoiceId, $invoiceId);
+        $stmtLines->execute();
+        $res = $stmtLines->get_result();
+        $lines = [];
+        $sumDet = 0.0;
+        while ($row = $res->fetch_assoc()) {
+            $detValue = (float) ($row['det_value'] ?? 0);
+            $price = (float) ($row['price'] ?? 0);
+            $cost = (float) ($row['cost_price'] ?? 0);
+            $disc = (float) ($row['discount'] ?? 0);
+            $qtyOut = (float) ($row['qty_out'] ?? 0);
+            $qtyIn = (float) ($row['qty_in'] ?? 0);
+
+            if ($isReturn) {
+                $baseProfit = -(($qtyIn * ($price - $cost)) - $disc);
+            } else {
+                $baseProfit = ($qtyOut * ($price - $cost)) - $disc;
+            }
+
+            $lines[] = [
+                'id' => (int) $row['id'],
+                'det_value' => $detValue,
+                'base' => $baseProfit,
+            ];
+            $sumDet += $detValue;
+        }
+        $stmtLines->close();
+
+        if ($lines === []) {
+            $profit = 0.0;
+            $stmtUp = $conn->prepare('UPDATE ot_head SET profit = ?, crtime = crtime WHERE id = ?');
+            if ($stmtUp) {
+                $stmtUp->bind_param('di', $profit, $invoiceId);
+                $stmtUp->execute();
+                $stmtUp->close();
+            }
+            return $profit;
+        }
+
+        // أساس التوزيع: إجمالي الفاتورة قبل خصم الرأس، أو مجموع قيم البنود
+        $basis = $fatTotal > 0.0001 ? $fatTotal : $sumDet;
+        $stmtUpLine = $conn->prepare('UPDATE fat_details SET profit = ? WHERE id = ?');
+        if (!$stmtUpLine) {
+            throw new Exception('فشل تحضير تحديث ربح البند: ' . $conn->error);
+        }
+
+        $count = count($lines);
+        $allocatedAdj = 0.0;
+        $totalProfit = 0.0;
+        foreach ($lines as $idx => $line) {
+            if ($basis > 0.0001 && abs($headerAdj) > 0.0000001) {
+                if ($idx === $count - 1) {
+                    // آخر بند ياخد الباقي لتفادي فرق التقريب
+                    $share = round($headerAdj - $allocatedAdj, 2);
+                } else {
+                    $share = round($headerAdj * ($line['det_value'] / $basis), 2);
+                    $allocatedAdj += $share;
+                }
+            } else {
+                $share = 0.0;
+            }
+            $lineProfit = round($line['base'] + $share, 2);
+            $stmtUpLine->bind_param('di', $lineProfit, $line['id']);
+            if (!$stmtUpLine->execute()) {
+                $stmtUpLine->close();
+                throw new Exception('فشل تحديث ربح البند #' . $line['id']);
+            }
+            $totalProfit += $lineProfit;
+        }
+        $stmtUpLine->close();
+
+        $totalProfit = round($totalProfit, 2);
+        $stmtUp = $conn->prepare('UPDATE ot_head SET profit = ?, crtime = crtime WHERE id = ?');
+        if ($stmtUp) {
+            $stmtUp->bind_param('di', $totalProfit, $invoiceId);
+            $stmtUp->execute();
+            $stmtUp->close();
+        }
+        return $totalProfit;
     }
 
     /**

@@ -81,7 +81,7 @@ $sort_map = [
     'pro_value' => 'ot.pro_value',
     'net' => 'ot.fat_net',
     'fat_net' => 'ot.fat_net',
-    'profit' => 'ot.profit',
+    'profit' => 'profit_after_disc',
     'acc1' => 'acc1.aname',
     'acc2' => 'acc2.aname',
     'store' => 'st.aname',
@@ -113,6 +113,18 @@ $join_clause = "FROM ot_head ot
         IF(ot.emp2_id IS NOT NULL AND ot.emp2_id <> 0 AND ot.emp2_id <> ot.emp_id AND (ot.order_type = 'delivery' OR ot.info LIKE '%دليفري%' OR ot.info LIKE '%مندوب التوصيل%'), ot.emp2_id, NULL)
     )";
 
+// تكلفة البنود + الربح بعد الخصم (fat_net - التكلفة) بدل ot.profit المخزّن قبل الخصم
+$line_cost_sql = "CASE
+        WHEN ot.pro_tybe IN (3, 9) THEN COALESCE((
+            SELECT SUM(fd.qty_out * fd.cost_price) FROM fat_details fd
+            WHERE fd.fatid = ot.id AND fd.isdeleted = 0
+        ), 0)
+        WHEN ot.pro_tybe IN (10, 11) THEN COALESCE((
+            SELECT SUM(fd.qty_in * fd.cost_price) FROM fat_details fd
+            WHERE fd.fatid = ot.id AND fd.isdeleted = 0
+        ), 0)
+        ELSE COALESCE(ot.fat_cost, 0)
+    END";
 $select_fields = "ot.*, 
     drv.aname AS driver_name, 
     acc1.aname AS acc1_name, 
@@ -120,7 +132,9 @@ $select_fields = "ot.*,
     st.aname AS store_name, 
     emp.aname AS emp_name, 
     u.uname AS user_name, 
-    pt.pname AS pro_type_name";
+    pt.pname AS pro_type_name,
+    ($line_cost_sql) AS line_cost,
+    (COALESCE(ot.fat_net, 0) - ($line_cost_sql)) AS profit_after_disc";
 
 // Replace date filter to use ot. alias
 // يمكن الفلترة حسب تاريخ العملية (pro_date) أو تاريخ الإنشاء (crtime)
@@ -424,7 +438,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     <th class="sortable text-nowrap" data-col="10" data-type="text" data-sort-key="store" title="انقر للترتيب">المخزن <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="11" data-type="text" data-sort-key="emp" title="انقر للترتيب">الموظف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="12" data-type="text" data-sort-key="driver" title="انقر للترتيب">الطيار <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="13" data-type="number" data-sort-key="profit" title="انقر للترتيب">الربح <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="13" data-type="number" data-sort-key="profit" title="الربح بعد خصم الفاتورة (الصافي − التكلفة)">الربح بعد الخصم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="14" data-type="text" data-sort-key="user" title="انقر للترتيب">المستخدم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="15" data-type="number" data-sort-key="id" title="انقر للترتيب">معرف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                 </tr>
@@ -571,10 +585,16 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                         }
                                         $invoiceViewHref = 'invoice_view.php?id=' . (int) $rowop['id'] . '&back=' . rawurlencode((string) ($_SERVER['REQUEST_URI'] ?? 'operations_summary.php'));
                                         ?>
-                                         <td class="prft" data-sort="<?= (float)$rowop['profit'] ?>">
-                                            <?php $profit_display = number_format((float)$rowop['profit'], 2, '.', ''); ?>
+                                         <?php
+                                         // الربح بعد الخصم = الصافي (fat_net) − تكلفة البنود
+                                         $row_profit = isset($rowop['profit_after_disc'])
+                                             ? (float) $rowop['profit_after_disc']
+                                             : ((float) $rowop['fat_net'] - (float) ($rowop['line_cost'] ?? $rowop['fat_cost'] ?? 0));
+                                         ?>
+                                         <td class="prft" data-sort="<?= $row_profit ?>">
+                                            <?php $profit_display = number_format($row_profit, 2, '.', ''); ?>
                                             <?php if ($canViewInvoiceProfit): ?>
-                                                <a href="<?= htmlspecialchars($invoiceViewHref, ENT_QUOTES, 'UTF-8') ?>" class="text-primary font-weight-bold" title="عرض تفاصيل الفاتورة وأرباح الأصناف">
+                                                <a href="<?= htmlspecialchars($invoiceViewHref, ENT_QUOTES, 'UTF-8') ?>" class="text-primary font-weight-bold" title="الربح بعد الخصم — عرض تفاصيل الفاتورة">
                                                     <?= $profit_display ?>
                                                 </a>
                                             <?php else: ?>

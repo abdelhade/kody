@@ -187,7 +187,7 @@ if (!isset($action_url)) {
                                 <label class="small text-muted fw-bold">البائع</label>
                                 <select name="emp_id" class="form-select form-select-sm fw-bold" required>
                                     <?php
-                                    $resemp = $conn->query("SELECT * FROM `acc_head` WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0;");
+                                    $resemp = $conn->query("SELECT * FROM `acc_head` WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0;");
                                     $first_emp = true;
                                     while ($rowemp = $resemp->fetch_assoc()) { 
                                         $selected = '';

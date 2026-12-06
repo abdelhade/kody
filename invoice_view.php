@@ -243,9 +243,11 @@ if ($stmtUnit) {
     $stmtUnit->close();
 }
 
-$invoiceMargin = abs($fatNet) > 0.0001 ? (($recordedProfit / abs($fatNet)) * 100.0) : 0.0;
+// الربح بعد الخصم = الصافي − التكلفة (بعد التوزيع يطابق مجموع ربح البنود)
+$profitAfterDisc = round($fatNet - $totalCost, 2);
+$invoiceMargin = abs($fatNet) > 0.0001 ? (($profitAfterDisc / abs($fatNet)) * 100.0) : 0.0;
 $itemsMargin = abs($totalSales) > 0.0001 ? (($totalItemsProfit / abs($totalSales)) * 100.0) : 0.0;
-$profitDiff = round($recordedProfit - $totalItemsProfit, 2);
+$profitDiff = round($profitAfterDisc - $totalItemsProfit, 2);
 
 // روابط الإجراءات حسب الصلاحيات
 $headerActions = [];
@@ -443,13 +445,13 @@ $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
 
       <div class="inv-kpi-card">
         <div>
-          <div class="inv-kpi-label">إجمالي الربح</div>
-          <div class="inv-kpi-value inv-num <?= $recordedProfit >= 0 ? 'text-success' : 'text-danger' ?>">
-            <?= number_format($recordedProfit, 2) ?>
+          <div class="inv-kpi-label">الربح بعد الخصم</div>
+          <div class="inv-kpi-value inv-num <?= $profitAfterDisc >= 0 ? 'text-success' : 'text-danger' ?>">
+            <?= number_format($profitAfterDisc, 2) ?>
           </div>
-          <div class="inv-kpi-sub">مجموع ربح البنود: <?= number_format($totalItemsProfit, 2) ?></div>
+          <div class="inv-kpi-sub">يشمل نصيب كل صنف من خصم/إضافات الفاتورة</div>
         </div>
-        <div class="inv-kpi-icon" style="background: <?= $recordedProfit >= 0 ? 'var(--k-success-light)' : 'var(--k-danger-light)' ?>; color: <?= $recordedProfit >= 0 ? 'var(--k-success)' : 'var(--k-danger)' ?>;">
+        <div class="inv-kpi-icon" style="background: <?= $profitAfterDisc >= 0 ? 'var(--k-success-light)' : 'var(--k-danger-light)' ?>; color: <?= $profitAfterDisc >= 0 ? 'var(--k-success)' : 'var(--k-danger)' ?>;">
           <i class="fas fa-chart-line"></i>
         </div>
       </div>
@@ -630,10 +632,10 @@ $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
             <span>صافي الفاتورة: <strong><?= number_format($fatNet, 2) ?></strong></span>
           </div>
           <div>
-            صافي ربح الفاتورة المسجّل:
-            <strong class="<?= $recordedProfit >= 0 ? 'text-success' : 'text-danger' ?>"><?= number_format($recordedProfit, 2) ?></strong>
+            صافي ربح الفاتورة بعد الخصم:
+            <strong class="<?= $profitAfterDisc >= 0 ? 'text-success' : 'text-danger' ?>"><?= number_format($profitAfterDisc, 2) ?></strong>
             <?php if (abs($profitDiff) > 0.01): ?>
-              <small class="text-muted">(فرق عن مجموع البنود: <?= number_format($profitDiff, 2) ?>)</small>
+              <small class="text-muted">(بعد خصم/إضافات الفاتورة مقابل مجموع البنود: <?= number_format($profitDiff, 2) ?>)</small>
             <?php endif; ?>
           </div>
         </div>

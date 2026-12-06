@@ -56,7 +56,7 @@ class InvoiceHeader extends InvoiceElementBase
             $this->stores = $result->fetch_all(MYSQLI_ASSOC);
 
             // تحميل الموظفين
-            $query = "SELECT * FROM acc_head WHERE parent_id = 35 AND is_basic = 0";
+            $query = "SELECT * FROM acc_head WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0";
             $result = $this->executeSecureQuery($query);
             $this->employees = $result->fetch_all(MYSQLI_ASSOC);
 

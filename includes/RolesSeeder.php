@@ -66,7 +66,8 @@ class RolesSeeder
                 'category'    => 'الموارد البشرية HR',
                 'color'       => '#059669',
                 'permissions' => [
-                    '@hr', '@tasks', '@payroll',
+                    // job_data = بيانات الوظائف (الموظفين/الوظائف/الأقسام...) بعد توحيد group_key
+                    '@job_data', '@tasks', '@payroll',
                     'reports.hr', 'reports.payroll',
                     'dashboard.hr', 'dashboard.cards',
                 ],
@@ -178,9 +179,11 @@ class RolesSeeder
                 }
             } elseif (str_starts_with($spec, '@')) {
                 $group = substr($spec, 1);
+                // توافق قديم: @hr كان اسم المجموعة قبل ما تتسمّى job_data
+                $aliases = ($group === 'hr') ? ['hr', 'job_data'] : [$group];
                 $found = false;
                 foreach ($all as $p) {
-                    if ($p['group_key'] === $group) {
+                    if (in_array($p['group_key'], $aliases, true)) {
                         $names[] = $p['name'];
                         $found = true;
                     }
