@@ -310,6 +310,14 @@ return [
     'do/dodel_voucher.php'     => 'custom',
     'do/settle_credit.php'     => 'receipts.add',
 
+    // ===== الشيكات =====
+    'cheques.php'              => 'cheques.view',
+    'add_cheque.php'           => 'cheques.add',
+    'do/doadd_cheque.php'      => 'cheques.add',
+    'do/doclear_cheque.php'    => 'cheques.clear',
+    'do/dobounce_cheque.php'   => 'cheques.bounce',
+    'do/docancel_cheque.php'   => 'cheques.delete',
+
     // ===== الحسابات العامة =====
     'add_journal.php' => ['param' => 'a', 'map' => [
         '1' => 'assets.operations', '2' => 'assets.operations', '3' => 'assets.operations',
