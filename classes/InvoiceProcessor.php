@@ -2498,6 +2498,28 @@ class InvoiceProcessor {
             throw new Exception('فشل تحضير استعلامات الصنف: ' . $conn->error);
         }
 
+        // خصم/إضافة رأس الفاتورة لتوزيعها على صافي تكلفة بنود المشتريات
+        $fatDisc = 0.0;
+        $fatPlus = 0.0;
+        $fatTotal = 0.0;
+        $stmtHeadCost = $conn->prepare(
+            'SELECT COALESCE(fat_disc, 0) AS fat_disc,
+                    COALESCE(fat_plus, 0) AS fat_plus,
+                    COALESCE(fat_total, 0) AS fat_total
+             FROM ot_head WHERE id = ? LIMIT 1'
+        );
+        if ($stmtHeadCost) {
+            $stmtHeadCost->bind_param('i', $invoiceId);
+            $stmtHeadCost->execute();
+            $headCost = $stmtHeadCost->get_result()->fetch_assoc();
+            $stmtHeadCost->close();
+            if ($headCost) {
+                $fatDisc = (float) ($headCost['fat_disc'] ?? 0);
+                $fatPlus = (float) ($headCost['fat_plus'] ?? 0);
+                $fatTotal = (float) ($headCost['fat_total'] ?? 0);
+            }
+        }
+
         foreach ($lines as $line) {
             $itemId = (int) ($line['item_id'] ?? 0);
             if ($itemId <= 0) {
@@ -2553,16 +2575,25 @@ class InvoiceProcessor {
                 $oldQty = $withCrtime
                     ? (float) ($rowbl['itmqty'] ?? 0)
                     : self::getRealStockQuantity($conn, $itemId);
-                $unitPrice = $price / $uVal;
+                // السعر المخزّن = وحدة أساسية قبل توزيع خصم الرأس؛ المتوسط من صافي السطر
+                $grossUnit = $price / $uVal;
+                $lineNet = $detValue;
+                if ($fatTotal > 0.0001) {
+                    $lineNet += ($fatPlus - $fatDisc) * ($detValue / $fatTotal);
+                }
+                $netUnit = ($qtyIn > 0.0000001) ? ($lineNet / $qtyIn) : 0.0;
+                if ($netUnit < 0) {
+                    $netUnit = 0.0;
+                }
                 $oldBalance = $oldPrice * $oldQty;
-                $newBalance = $qtyIn * $unitPrice;
+                $newBalance = $qtyIn * $netUnit;
                 $totalBalance = $oldBalance + $newBalance;
                 $totalQty = $oldQty + $qtyIn;
                 if ($totalQty > 0) {
                     $costPrice = $totalBalance / $totalQty;
                 }
                 $sellUnit = ($sellPrice > 0) ? ($sellPrice / $uVal) : $existingSell;
-                $stmtUpdate[$sellList]->bind_param('dddi', $unitPrice, $costPrice, $sellUnit, $itemId);
+                $stmtUpdate[$sellList]->bind_param('dddi', $netUnit, $costPrice, $sellUnit, $itemId);
                 if (!$stmtUpdate[$sellList]->execute()) {
                     throw new Exception('فشل تحديث الصنف ' . $itemId);
                 }
@@ -2570,7 +2601,7 @@ class InvoiceProcessor {
                     $stmtUnitUpdate[$sellList]->bind_param('did', $sellPrice, $itemId, $uVal);
                     $stmtUnitUpdate[$sellList]->execute();
                 }
-                $price = $unitPrice;
+                $price = $grossUnit;
             } elseif (in_array($proTybe, [
                 self::INVOICE_TYPES['SALES'],
                 self::INVOICE_TYPES['POS'],
@@ -2578,12 +2609,13 @@ class InvoiceProcessor {
                 self::INVOICE_TYPES['SALES_RETURN'],
             ], true)) {
                 $unitPrice = $price / $uVal;
-                // نفس معادلة إعادة حساب التكاليف: (كمية أساسية × (سعر − تكلفة)) − خصم؛ المردود بالسالب
+                // التكلفة = متوسط الصنف فقط (بدون خصم البيع)؛ الخصم يخصم من الربح
                 $itmProfit = ($qty * $uVal * ($unitPrice - $oldPrice)) - $disc;
                 if ($proTybe === self::INVOICE_TYPES['SALES_RETURN']) {
                     $itmProfit = -$itmProfit;
                 }
                 $price = $unitPrice;
+                $costPrice = $oldPrice;
             } elseif ($proTybe === self::INVOICE_TYPES['STORE_TRANSFER']) {
                 $price = $oldPrice;
             }
