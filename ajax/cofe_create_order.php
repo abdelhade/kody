@@ -80,7 +80,7 @@ if ($store_id == 0) {
 // الموظف الافتراضي
 $emp_id = intval($stg['def_pos_employee'] ?? 0);
 if ($emp_id == 0) {
-    $r = $conn->query("SELECT id FROM acc_head WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0 ORDER BY id LIMIT 1");
+    $r = $conn->query("SELECT id FROM acc_head WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0 ORDER BY id LIMIT 1");
     if ($r && $r->num_rows > 0) $emp_id = intval($r->fetch_assoc()['id']);
 }
 

@@ -77,21 +77,38 @@ $empid = $conn->insert_id;
 			}
 
 
-			$sqllst = "SELECT * FROM acc_head where code like '213' AND is_basic = 0 order by id desc";
-			$rowlast = $conn->query($sqllst)->fetch_assoc();if ($rowlast != null ) {
-			$acccode = explode("213",$rowlast['code']);
-			$lstacc = $acccode[1] ;
-			$lstacc_int = (int)$lstacc; // Convert to integer
-			$lstacc_int++; // Increment
-			$lstacc_new = sprintf("%03d", $lstacc_int); // Format back to string with leading zeros
-			$last_id = "213".$lstacc_new;}
+// حساب الأب لموظفين (كود 213) — مش رقم id ثابت زي 35
+$parentRow = $conn->query("SELECT id FROM acc_head WHERE code = '213' AND COALESCE(isdeleted, 0) = 0 LIMIT 1")->fetch_assoc();
+$parentId = (int) ($parentRow['id'] ?? 0);
+if ($parentId <= 0) {
+	echo "<center><h1 class='bg-danger'>حساب الموظفين (213) غير موجود في دليل الحسابات</h1></center>";
+	exit;
+}
 
+// آخر كود فرعي تحت 213 لإنشاء الكود التالي
+$sqllst = "SELECT code FROM acc_head
+           WHERE code LIKE '213%' AND code <> '213' AND COALESCE(isdeleted, 0) = 0
+           ORDER BY LENGTH(code) DESC, code DESC LIMIT 1";
+$rowlast = $conn->query($sqllst)->fetch_assoc();
+$seq = 1;
+if ($rowlast && preg_match('/^213(\d+)$/', (string) $rowlast['code'], $m)) {
+	$seq = ((int) $m[1]) + 1;
+}
+$last_id = '213' . sprintf('%03d', $seq);
 
-
-
-
-
-$sqlemp ="INSERT INTO acc_head (code, aname,is_basic,rentable,is_fund, parent_id, is_stock, secret , kind) VALUES ('$last_id', '$name','0','0','0', '35', '0', '0' , '1')";
+// إنشاء حساب الموظف في acc_head (كان الـ SQL بيتبني من غير تنفيذ)
+$stmtAcc = $conn->prepare(
+	"INSERT INTO acc_head (code, aname, is_basic, rentable, is_fund, parent_id, is_stock, secret, kind, isdeleted)
+	 VALUES (?, ?, 0, 0, 0, ?, 0, 0, 1, 0)"
+);
+if ($stmtAcc) {
+	$stmtAcc->bind_param('ssi', $last_id, $name, $parentId);
+	$stmtAcc->execute();
+	$stmtAcc->close();
+} else {
+	echo "<center><h1 class='bg-danger'>فشل إنشاء حساب الموظف</h1></center>";
+	exit;
+}
 
 $conn->query("INSERT INTO `process`(`type`) VALUES ('add employee')");
 

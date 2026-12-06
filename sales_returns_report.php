@@ -29,7 +29,7 @@ include('includes/header.php');
                             <select name="client" class="form-control">
                                 <option value="">الكل</option>
                                 <?php
-                                $clients = $conn->query("SELECT id, aname FROM acc_head WHERE parent_id = 35 AND is_basic = 0 AND isdeleted = 0 ORDER BY aname");
+                                $clients = $conn->query("SELECT id, aname FROM acc_head WHERE code LIKE '122%' AND code <> '122' AND is_basic = 0 AND isdeleted = 0 ORDER BY aname");
                                 while ($client = $clients->fetch_assoc()):
                                 ?>
                                 <option value="<?= $client['id'] ?>" <?= (isset($_GET['client']) && $_GET['client'] == $client['id']) ? 'selected' : '' ?>>
