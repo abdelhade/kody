@@ -47,21 +47,16 @@
       </button>
       <div class="dropdown-menu navbar-drop-left text-right shadow">
         <?php
-        $activeDbName = $dbname ?? ($_SESSION['active_dbname'] ?? '');
+        require_once __DIR__ . '/db_name.php';
+        $activeDbName = $dbname ?? kody_preferred_dbname();
         $activePeriodLabel = $activeDbName;
-        $globalDbName = '';
-        $registryFile = __DIR__ . '/../config/db_registry.json';
-        if (is_readable($registryFile)) {
-            $regNav = json_decode((string) file_get_contents($registryFile), true);
-            if (is_array($regNav)) {
-                $globalDbName = (string) ($regNav['current'] ?? '');
-                if ($activeDbName && !empty($regNav['databases'])) {
-                    foreach ($regNav['databases'] as $dbNav) {
-                        if (($dbNav['name'] ?? '') === $activeDbName) {
-                            $activePeriodLabel = $dbNav['label'] ?: $activeDbName;
-                            break;
-                        }
-                    }
+        $globalDbName = kody_global_dbname();
+        $regNav = kody_read_registry();
+        if ($activeDbName && !empty($regNav['databases'])) {
+            foreach ($regNav['databases'] as $dbNav) {
+                if (($dbNav['name'] ?? '') === $activeDbName) {
+                    $activePeriodLabel = $dbNav['label'] ?: $activeDbName;
+                    break;
                 }
             }
         }

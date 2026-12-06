@@ -29,7 +29,7 @@ if ($requestDb !== '' && preg_match('/^[A-Za-z0-9_]{2,64}$/', $requestDb)) {
     if (!defined('KODY_FORCE_DBNAME')) {
         define('KODY_FORCE_DBNAME', $requestDb);
     }
-    $_SESSION['active_dbname'] = $requestDb;
+    kody_set_session_dbname($requestDb);
 }
 
 /**
@@ -38,18 +38,14 @@ if ($requestDb !== '' && preg_match('/^[A-Za-z0-9_]{2,64}$/', $requestDb)) {
 function print_agent_list_databases(?string $active): array
 {
     $out = [];
-    $registryFile = dirname(__DIR__) . '/config/db_registry.json';
-    if (!is_readable($registryFile)) {
+    $reg = kody_read_registry();
+    if ($reg === []) {
         if ($active) {
             $out[] = ['name' => $active, 'label' => $active, 'is_current' => true];
         }
         return $out;
     }
-    $reg = json_decode((string) file_get_contents($registryFile), true);
-    if (!is_array($reg)) {
-        return $out;
-    }
-    $current = (string) ($reg['current'] ?? '');
+    $current = kody_global_dbname();
     foreach (($reg['databases'] ?? []) as $row) {
         if (!is_array($row)) {
             continue;

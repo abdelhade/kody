@@ -85,7 +85,9 @@ class PrintAgentToken
         if (!defined('KODY_FORCE_DBNAME')) {
             define('KODY_FORCE_DBNAME', $db);
         }
-        if (session_status() === PHP_SESSION_ACTIVE) {
+        if (function_exists('kody_set_session_dbname')) {
+            kody_set_session_dbname($db);
+        } elseif (session_status() === PHP_SESSION_ACTIVE) {
             $_SESSION['active_dbname'] = $db;
         }
     }
