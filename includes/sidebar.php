@@ -455,6 +455,20 @@
                   </p>
                 </a>
               </li>
+
+              <li class="nav-item">
+                <a href="cheques.php" class="nav-link">
+                  <i class="nav-icon fas fa-money-check"></i>
+                  <p>الشيكات</p>
+                </a>
+              </li>
+
+              <li class="nav-item">
+                <a href="add_cheque.php" class="nav-link">
+                  <i class="nav-icon fas fa-plus-square"></i>
+                  <p>تسجيل شيك</p>
+                </a>
+              </li>
             </ul>
           </li>
 

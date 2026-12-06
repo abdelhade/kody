@@ -140,6 +140,9 @@ return [
         'items' => [
             ['crud' => 'receipts', 'label' => 'سندات القبض', 'legacy' => 'cols:recive'],
             ['crud' => 'payments', 'label' => 'سندات الصرف', 'legacy' => 'cols:payment'],
+            ['crud' => 'cheques',  'label' => 'الشيكات',     'legacy' => 'cols:recive|payment'],
+            ['single' => 'cheques.clear',  'label' => 'تحصيل / صرف الشيكات', 'legacy' => 'any:add_recive|add_payment'],
+            ['single' => 'cheques.bounce', 'label' => 'ارتجاع الشيكات',       'legacy' => 'any:delete_recive|delete_payment'],
         ],
     ],
 
