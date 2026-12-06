@@ -12,6 +12,7 @@ $search = isset($_GET['search']) ? $_GET['search'] : null;
 $filter_delivery = isset($_GET['delivery_person']) ? intval($_GET['delivery_person']) : 0;
 $filter_order_type = isset($_GET['order_type']) ? trim($_GET['order_type']) : '';
 $filter_pro_tybe = isset($_GET['pro_tybe']) ? intval($_GET['pro_tybe']) : 0;
+$date_field = isset($_GET['date_field']) && in_array($_GET['date_field'], ['pro_date', 'crtime']) ? $_GET['date_field'] : 'pro_date';
 $allowed_order_types = ['takeaway', 'table', 'delivery', 'dine_in'];
 if (!in_array($filter_order_type, $allowed_order_types, true)) {
     $filter_order_type = '';
@@ -122,15 +123,17 @@ $select_fields = "ot.*,
     pt.pname AS pro_type_name";
 
 // Replace date filter to use ot. alias
+// يمكن الفلترة حسب تاريخ العملية (pro_date) أو تاريخ الإنشاء (crtime)
+$date_column = $date_field === 'crtime' ? 'ot.crtime' : 'ot.pro_date';
 $dateFilter = "";
 if ($strtdate && $enddate) {
-    $dateFilter = "AND DATE(ot.pro_date) BETWEEN '$strtdate' AND '$enddate'";
+    $dateFilter = "AND DATE($date_column) BETWEEN '$strtdate' AND '$enddate'";
 } elseif ($strtdate) {
-    $dateFilter = "AND DATE(ot.pro_date) >= '$strtdate'";
+    $dateFilter = "AND DATE($date_column) >= '$strtdate'";
 } elseif ($enddate) {
-    $dateFilter = "AND DATE(ot.pro_date) <= '$enddate'";
+    $dateFilter = "AND DATE($date_column) <= '$enddate'";
 } else {
-    $dateFilter = "AND DATE(ot.pro_date) = '$today'";
+    $dateFilter = "AND DATE($date_column) = '$today'";
 }
 
 switch ($q) {
@@ -321,11 +324,18 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                         <input type="hidden" name="dir" id="dirInput" value="<?= htmlspecialchars(strtolower($dir)) ?>">
                         <div class="row">
                             <div class="col-md-2 col-sm-6 col-12 mb-2">
-                                <label>من تاريخ (العملية)</label>
+                                <label>نوع التاريخ</label>
+                                <select class="form-control" name="date_field">
+                                    <option value="pro_date" <?= $date_field === 'pro_date' ? 'selected' : '' ?>>تاريخ العملية</option>
+                                    <option value="crtime" <?= $date_field === 'crtime' ? 'selected' : '' ?>>تاريخ الإنشاء</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-6 col-12 mb-2">
+                                <label>من تاريخ</label>
                                 <input class="form-control" type="date" value="<?= $strtdate_display ?>" name="strtdate">
                             </div>
                             <div class="col-md-2 col-sm-6 col-12 mb-2">
-                                <label>إلى تاريخ (العملية)</label>
+                                <label>إلى تاريخ</label>
                                 <input class="form-control" type="date" value="<?= $enddate_display ?>" name="enddate">
                             </div>
                             <?php if ($is_all_operations_report) { ?>
@@ -402,8 +412,8 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                             <thead>
                                 <tr>
                                     <th class="sortable text-nowrap" data-col="0" data-type="number" data-sort-key="num" title="انقر للترتيب"># <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="1" data-type="date" data-sort-key="pro_date" title="انقر للترتيب">تاريخ العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="2" data-type="date" data-sort-key="crtime" title="انقر للترتيب">وقت الإنشاء <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="1" data-type="date" data-sort-key="pro_date" title="التاريخ المحاسبي للعملية (يظهر في التقارير)">تاريخ العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i><br><small class="text-muted" style="font-weight:normal;">(محاسبي)</small></th>
+                                    <th class="sortable text-nowrap" data-col="2" data-type="date" data-sort-key="crtime" title="وقت إدخال الفاتورة في النظام">تاريخ الإنشاء <i class="fa fa-sort text-muted sort-icon ms-1"></i><br><small class="text-muted" style="font-weight:normal;">(فعلي)</small></th>
                                     <th class="sortable text-nowrap" data-col="3" data-type="text" data-sort-key="type" title="انقر للترتيب">اسم العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="4" data-type="text" data-sort-key="payment" title="انقر للترتيب">طريقة الدفع <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="5" data-type="number" data-sort-key="pro_value" title="انقر للترتيب">قيمة العملية <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
@@ -782,6 +792,8 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                             if (!empty($search)) $filter_params .= "&search=" . urlencode($search);
                             if ($filter_delivery > 0) $filter_params .= "&delivery_person=" . $filter_delivery;
                             if ($filter_order_type !== '') $filter_params .= "&order_type=" . urlencode($filter_order_type);
+                            if ($filter_pro_tybe > 0) $filter_params .= "&pro_tybe=" . $filter_pro_tybe;
+                            if ($date_field !== 'pro_date') $filter_params .= "&date_field=" . urlencode($date_field);
                             if (!empty($sort)) $filter_params .= "&sort=" . urlencode($sort);
                             if (!empty($dir)) $filter_params .= "&dir=" . urlencode(strtolower($dir));
                             
