@@ -295,8 +295,11 @@ class PeriodManager
 
         return [
             'success' => true,
-            'message' => "تم إنشاء القاعدة `$dbName` وتفعيلها." . $suffix,
+            'message' => "تم إنشاء القاعدة `$dbName` وتفعيلها." . $suffix
+                . "\nالدخول: المستخدم `admin` — كلمة المرور `1`",
             'database' => $dbName,
+            'default_user' => 'admin',
+            'default_password' => '1',
             'migrations' => $mig,
             'status' => $runner->status(),
         ];
@@ -318,7 +321,8 @@ class PeriodManager
     }
 
     /**
-     * بعد إنشاء قاعدة جديدة من DB.sql: إخفاء الموديولات الاختيارية افتراضياً.
+     * بعد إنشاء قاعدة جديدة من DB.sql: إخفاء الموديولات الاختيارية افتراضياً
+     * وضبط باسورد admin الافتراضي المعروف (الهاش في DB.sql مش موثّق).
      */
     private function applyFreshModuleDefaults(mysqli $conn): void
     {
@@ -340,6 +344,17 @@ class PeriodManager
         }
         if ($sets !== []) {
             $conn->query('UPDATE `settings` SET ' . implode(', ', $sets));
+        }
+
+        // باسورد الدخول الافتراضي للقاعدة الجديدة: admin / 1
+        $adminPass = password_hash('1', PASSWORD_DEFAULT);
+        $stmt = $conn->prepare(
+            "UPDATE `users` SET `password` = ? WHERE `uname` = 'admin' AND (`isdeleted` = 0 OR `isdeleted` IS NULL) LIMIT 1"
+        );
+        if ($stmt) {
+            $stmt->bind_param('s', $adminPass);
+            $stmt->execute();
+            $stmt->close();
         }
     }
 
