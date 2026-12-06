@@ -67,7 +67,7 @@
       <label for="">الموظف</label>
                         <select class="form-control form-control-sm" name="emp_id" id="">
                         <?php
-                            $resemp = $conn->query("SELECT * FROM `acc_head` WHERE parent_id = 35 AND is_basic = 0;");
+                            $resemp = $conn->query("SELECT * FROM `acc_head` WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0;");
                             while ($rowemp = $resemp->fetch_assoc()) { ?>
                             <option
                             <?php  echo ($conn->query("SELECT cur_value FROM myoptions WHERE oname = 'def_emp'")->fetch_assoc()['cur_value'] == $rowemp['id']) ? " selected " : ""; ?>
