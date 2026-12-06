@@ -198,7 +198,26 @@ BEGIN
     SET u.cost_price = s.running_cost * u.u_val
     WHERE s.running_cost > 0;
 
-    -- 5. تحديث إجمالي الأرباح في رأس الفاتورة (ot_head.profit) بأثر رجعي لجميع الفواتير غير المحذوفة
+    -- 5. توزيع خصم/إضافات رأس الفاتورة نسبيًا على ربح البنود (بعد حساب ربح السطر الأساسي)
+    UPDATE fat_details fd
+    INNER JOIN ot_head h ON h.id = COALESCE(NULLIF(fd.pro_id, 0), fd.fatid)
+    SET fd.profit = ROUND(
+        COALESCE(fd.profit, 0)
+        + CASE
+            WHEN COALESCE(h.fat_total, 0) > 0 THEN
+                (COALESCE(h.fat_plus, 0) - COALESCE(h.fat_disc, 0))
+                * (COALESCE(fd.det_value, 0) / h.fat_total)
+            ELSE 0
+          END
+    , 2)
+    WHERE COALESCE(fd.isdeleted, 0) = 0
+      AND COALESCE(h.isdeleted, 0) = 0
+      AND (
+            h.pro_tybe IN (3, 9, 11, 13, 14)
+            OR (h.pro_tybe = 10 AND (h.info LIKE '%مردود مبيعات%' OR h.info LIKE '%نوع الطلب: مردود%'))
+          );
+
+    -- 6. تحديث إجمالي الأرباح في رأس الفاتورة (ot_head.profit) بأثر رجعي لجميع الفواتير غير المحذوفة
     UPDATE ot_head o
     JOIN (
         SELECT COALESCE(NULLIF(pro_id, 0), fatid) AS invoice_id, 

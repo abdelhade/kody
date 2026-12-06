@@ -243,7 +243,7 @@ if ($stmtUnit) {
     $stmtUnit->close();
 }
 
-// الربح بعد خصم الفاتورة = الصافي − تكلفة البنود (مش عمود profit المخزّن قبل الخصم)
+// الربح بعد الخصم = الصافي − التكلفة (بعد التوزيع يطابق مجموع ربح البنود)
 $profitAfterDisc = round($fatNet - $totalCost, 2);
 $invoiceMargin = abs($fatNet) > 0.0001 ? (($profitAfterDisc / abs($fatNet)) * 100.0) : 0.0;
 $itemsMargin = abs($totalSales) > 0.0001 ? (($totalItemsProfit / abs($totalSales)) * 100.0) : 0.0;
@@ -449,7 +449,7 @@ $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
           <div class="inv-kpi-value inv-num <?= $profitAfterDisc >= 0 ? 'text-success' : 'text-danger' ?>">
             <?= number_format($profitAfterDisc, 2) ?>
           </div>
-          <div class="inv-kpi-sub">مجموع ربح البنود قبل خصم الفاتورة: <?= number_format($totalItemsProfit, 2) ?></div>
+          <div class="inv-kpi-sub">يشمل نصيب كل صنف من خصم/إضافات الفاتورة</div>
         </div>
         <div class="inv-kpi-icon" style="background: <?= $profitAfterDisc >= 0 ? 'var(--k-success-light)' : 'var(--k-danger-light)' ?>; color: <?= $profitAfterDisc >= 0 ? 'var(--k-success)' : 'var(--k-danger)' ?>;">
           <i class="fas fa-chart-line"></i>
