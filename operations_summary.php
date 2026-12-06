@@ -218,8 +218,8 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.fat_net ELSE 0 END), 0) AS sales_net,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.pro_value ELSE 0 END), 0) AS returns_total,
         COALESCE(SUM(CASE WHEN $is_return_sql THEN ot.fat_net ELSE 0 END), 0) AS returns_net,
-        COALESCE(SUM(CASE WHEN $is_sale_sql THEN ot.profit ELSE 0 END), 0)
-          + COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN ot.profit ELSE 0 END), 0) AS profit_net,
+        COALESCE(SUM(CASE WHEN $is_sale_sql THEN (ot.fat_net - $sale_cost_sql) ELSE 0 END), 0)
+          - COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN (ot.fat_net - $return_cost_sql) ELSE 0 END), 0) AS profit_net,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN $sale_cost_sql ELSE 0 END), 0)
           - COALESCE(SUM(CASE WHEN $is_sales_return_sql THEN $return_cost_sql ELSE 0 END), 0) AS cost_after_returns,
         COALESCE(SUM(CASE WHEN $is_sale_sql THEN
@@ -757,7 +757,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
 
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#00796b; min-width:130px;">
-                                <small class="d-block">صافي ربح الفواتير</small>
+                                <small class="d-block">صافي الربح بعد الخصومات</small>
                                 <strong id="total_profit_val" style="font-size:1.15rem;"><?= number_format($summary_profit, 2, '.', '') ?></strong>
                             </div>
                         </div>
