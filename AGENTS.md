@@ -5,6 +5,7 @@
 ## البيئة
 - PHP إجرائي + mysqli على XAMPP (Windows)، الواجهة jQuery + Bootstrap/AdminLTE، عربي RTL.
 - الاتصال بقاعدة البيانات من `includes/connect.php` بس (`$conn`). فيه قواعد بيانات كتير (tenants)، فمتفترضش اسم قاعدة بيانات معيّن.
+- **اسم القاعدة مصدر واحد:** `includes/db_name.php`. الافتراضي الدائم من `config/db_registry.json` → `current` عبر `kody_global_dbname()` / `kody_set_global_dbname()`. تجاوز الجلسة فقط عبر `kody_session_dbname()` / `kody_set_session_dbname()`. متكتبش `$_SESSION['active_dbname']` ولا `DB_NAME` في `.env` مباشرة من صفحات تانية — `.env DB_NAME` بذرة تشغيل بس.
 - رسائل الخطأ والتعليقات بالعربي زي باقي الكود.
 
 ## تعديلات قاعدة البيانات

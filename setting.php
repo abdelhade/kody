@@ -729,17 +729,21 @@ endif;
                       كل مدة = قاعدة بيانات مستقلة. قفل المدة ينشئ قاعدة جديدة وينقل الأرصدة الافتتاحية (حسابات + مخزون) بدون حركات الفترة المقفلة.
                     </p>
 
-                    <div class="form-group">
-                      <label for="periodDbSelect">القاعدة / المدة النشطة</label>
-                      <div class="input-group">
-                        <select id="periodDbSelect" class="form-control"></select>
-                        <div class="input-group-append">
-                          <button type="button" class="btn btn-primary" id="btnSwitchPeriod">
-                            <i class="fas fa-exchange-alt ml-1"></i> تبديل
-                          </button>
-                        </div>
-                      </div>
-                      <small class="text-muted" id="periodCurrentLabel">جاري التحميل...</small>
+                    <div class="form-group mb-2">
+                      <label for="periodDbSelect">اختيار القاعدة / المدة</label>
+                      <select id="periodDbSelect" class="form-control" autocomplete="off"></select>
+                      <small class="text-muted d-block mt-1" id="periodCurrentLabel">جاري التحميل...</small>
+                      <small class="text-muted d-block">
+                        التبديل يغيّر قاعدتك أنت فقط. لتعيين مدة افتراضية للجميع استخدم الزر الثاني.
+                      </small>
+                    </div>
+                    <div class="d-flex flex-wrap" style="gap:8px;">
+                      <button type="button" class="btn btn-primary" id="btnSwitchPeriod">
+                        <i class="fas fa-exchange-alt ml-1"></i> تبديل لجلستي
+                      </button>
+                      <button type="button" class="btn btn-outline-danger" id="btnSwitchPeriodGlobal" title="يحدّث المدة الافتراضية لكل المستخدمين">
+                        <i class="fas fa-globe ml-1"></i> تعيين كافتراضي للجميع
+                      </button>
                     </div>
 
                     <hr>
@@ -1181,6 +1185,18 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ─── Periods / multi-DB ───
+  // منع Enter في حقول المدد من إرسال فورم الإعدادات بالغلط
+  ['periodDbSelect', 'closeDbName', 'closeDbLabel', 'newDbName', 'newDbLabel'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+  });
+
   function loadPeriods() {
     var sel = document.getElementById('periodDbSelect');
     var label = document.getElementById('periodCurrentLabel');
@@ -1196,14 +1212,25 @@ document.addEventListener('DOMContentLoaded', function () {
         (data.databases || []).forEach(function (db) {
           var opt = document.createElement('option');
           opt.value = db.name;
-          var tag = db.closed_at ? ' [مقفلة]' : '';
-          var miss = db.exists === false ? ' (غير موجودة)' : '';
-          opt.textContent = (db.label || db.name) + ' — ' + db.name + tag + miss;
+          var tags = [];
+          if (db.is_session || db.is_current) tags.push('جلسة');
+          if (db.is_global) tags.push('افتراضي');
+          if (db.is_closed || db.closed_at) tags.push('مقفلة');
+          if (db.exists === false) {
+            tags.push('غير موجودة');
+            opt.disabled = true;
+          }
+          var tagTxt = tags.length ? ' [' + tags.join(' · ') + ']' : '';
+          opt.textContent = (db.label || db.name) + ' — ' + db.name + tagTxt;
           if (db.is_current) opt.selected = true;
           sel.appendChild(opt);
         });
         if (label) {
-          label.textContent = 'النشطة الآن: ' + (data.current || '—');
+          var sessionName = data.session || data.current || '—';
+          var globalName = data.global || '—';
+          label.textContent = (sessionName === globalName)
+            ? ('المختارة الآن: ' + sessionName)
+            : ('جلستك: ' + sessionName + ' | افتراضي النظام: ' + globalName);
         }
       })
       .catch(function () {
@@ -1217,8 +1244,9 @@ document.addEventListener('DOMContentLoaded', function () {
     fd.append('action', action);
     Object.keys(fields || {}).forEach(function (k) { fd.append(k, fields[k]); });
     return fetch('ajax/period_ops.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
+      .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+      .then(function (res) {
+        var data = res.data || {};
         alert(data.message || (data.success ? 'تم' : 'فشل'));
         if (data.success && (action === 'switch' || action === 'close' || action === 'create')) {
           location.reload();
@@ -1231,14 +1259,36 @@ document.addEventListener('DOMContentLoaded', function () {
       .finally(function () { if (btn) btn.disabled = false; });
   }
 
+  function selectedPeriodName() {
+    var sel = document.getElementById('periodDbSelect');
+    if (!sel || !sel.value) return '';
+    var opt = sel.options[sel.selectedIndex];
+    if (opt && opt.disabled) {
+      alert('القاعدة غير موجودة على السيرفر');
+      return '';
+    }
+    return sel.value;
+  }
+
   var btnSwitch = document.getElementById('btnSwitchPeriod');
   if (btnSwitch) {
     loadPeriods();
     btnSwitch.addEventListener('click', function () {
-      var sel = document.getElementById('periodDbSelect');
-      if (!sel || !sel.value) return;
-      if (!confirm('التبديل إلى القاعدة: ' + sel.value + '؟')) return;
-      postPeriod('switch', { db_name: sel.value }, btnSwitch);
+      var name = selectedPeriodName();
+      if (!name) return;
+      if (!confirm('تبديل جلستك إلى القاعدة: ' + name + '؟\n(لن يتأثر باقي المستخدمين)')) return;
+      postPeriod('switch', { db_name: name, make_global: '0' }, btnSwitch);
+    });
+  }
+
+  var btnSwitchGlobal = document.getElementById('btnSwitchPeriodGlobal');
+  if (btnSwitchGlobal) {
+    btnSwitchGlobal.addEventListener('click', function () {
+      var name = selectedPeriodName();
+      if (!name) return;
+      if (!confirm('تعيين "' + name + '" كمدة افتراضية لكل المستخدمين الجدد والجلسات بدون اختيار؟')) return;
+      if (!confirm('تأكيد: هذا يغيّر الافتراضي على مستوى النظام.')) return;
+      postPeriod('switch', { db_name: name, make_global: '1' }, btnSwitchGlobal);
     });
   }
 
