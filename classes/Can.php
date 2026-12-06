@@ -425,6 +425,8 @@ final class Can
         '123' => 'stores',
         '125' => 'debtors',
         '126' => 'delivery',
+        '127' => 'notes_receivable',
+        '214' => 'notes_payable',
         '212' => 'creditors',
         '213' => 'employees',
         '221' => 'partners',

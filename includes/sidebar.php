@@ -84,6 +84,19 @@
                 </a>
               </li>
 
+              <li class="nav-item">
+                <a href="acc_report.php?acc=notes_receivable" class="nav-link">
+                  <i class="far "> <i class="nav-icon fas fa-list"></i> </i>
+                  <p>أوراق القبض</p>
+                </a>
+              </li>
+
+              <li class="nav-item">
+                <a href="acc_report.php?acc=notes_payable" class="nav-link">
+                  <i class="far "> <i class="nav-icon fas fa-list"></i> </i>
+                  <p>أوراق الدفع</p>
+                </a>
+              </li>
 
               <li class="nav-item">
                 <a href="acc_report.php?acc=stores" class="nav-link">
@@ -453,6 +466,31 @@
                   <p>
                     <?= $lang_bonds ?>
                   </p>
+                </a>
+              </li>
+
+              <li class="nav-item">
+                <a href="cheques.php" class="nav-link">
+                  <i class="nav-icon fas fa-money-check"></i>
+                  <p>الشيكات</p>
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="add_cheque.php?t=receive" class="nav-link">
+                  <i class="nav-icon fas fa-plus-circle"></i>
+                  <p>شيك قبض</p>
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="add_cheque.php?t=pay" class="nav-link">
+                  <i class="nav-icon fas fa-minus-circle"></i>
+                  <p>شيك دفع</p>
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="cheques_due_report.php" class="nav-link">
+                  <i class="nav-icon fas fa-calendar-alt"></i>
+                  <p>استحقاق الشيكات</p>
                 </a>
               </li>
             </ul>

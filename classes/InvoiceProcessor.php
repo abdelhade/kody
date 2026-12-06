@@ -31,6 +31,12 @@ class InvoiceProcessor {
         'SALES_DISC' => 7,        // خصم مبيعات
         'PURCHASE_DISC' => 6,     // خصم مشتريات
         'COST_OF_SALES' => 20,    // قيد تكلفة مبيعات (journal_heads.pro_tybe)
+        'CHEQUE_RECEIVE' => 24,         // شيك قبض
+        'CHEQUE_PAY' => 25,             // شيك دفع
+        'CHEQUE_COLLECT_RECEIVE' => 26, // تحصيل شيك قبض
+        'CHEQUE_COLLECT_PAY' => 27,     // تحصيل شيك دفع
+        'CHEQUE_ENDORSE' => 28,         // تظهير شيك
+        'CHEQUE_PORTFOLIO_MOVE' => 29,  // تغيير حافظة شيك
     ];
 
     // كيان الصلاحية لكل نوع فاتورة (sales.add, purchases.edit ...)

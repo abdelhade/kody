@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موديول الشيكات — خطة · PRD · SRS · User Workflow — Kody</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #fff; --text: #1f2937; --muted: #6b7280; --border: #e5e7eb;
+    --primary: #0f766e; --primary-dark: #115e59; --danger: #dc2626; --warn: #d97706; --ok: #059669; --code: #f3f4f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Tahoma, sans-serif; background: var(--bg); color: var(--text); line-height: 1.8; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.hero { background: linear-gradient(135deg, #134e4a, #0f766e 55%, #14b8a6); color: #fff; border-radius: 14px; padding: 28px 32px; margin-bottom: 24px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 28px; }
+  header.hero p { margin: 0; opacity: .92; }
+  header.hero .meta { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  header.hero .chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 12px; font-size: 12.5px; }
+  nav.toc { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 24px; margin-bottom: 24px; }
+  nav.toc ol { margin: 0; padding-right: 20px; columns: 2; }
+  nav.toc a { color: var(--primary); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 28px; margin-bottom: 20px; }
+  h2 { margin-top: 0; font-size: 22px; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+  h3 { font-size: 17px; margin: 22px 0 8px; color: var(--primary-dark); }
+  h4 { font-size: 15px; margin: 14px 0 6px; color: #334155; }
+  p, li { font-size: 14.5px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12.5px; direction: ltr; unicode-bidi: embed; white-space: nowrap; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 14px 18px; border-radius: 8px; overflow-x: auto; direction: ltr; text-align: left; font-size: 12.5px; line-height: 1.55; }
+  pre code { background: none; padding: 0; color: inherit; white-space: pre; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: right; vertical-align: top; }
+  th { background: #f8fafc; }
+  .decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .decisions div { border: 1px solid #99f6e4; background: #f0fdfa; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  .decisions b { display: block; color: var(--primary); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: #fafafa; }
+  .stat b { display: block; font-size: 22px; color: var(--primary); }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .flow span { background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; }
+  .flow .arrow { background: none; border: none; color: var(--muted); padding: 0 2px; font-size: 16px; }
+  .flow .ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .flow .warn { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+  .flow .bad { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+  .t-must { background: #fee2e2; color: var(--danger); }
+  .t-should { background: #fef3c7; color: var(--warn); }
+  .t-could { background: #ede9fe; color: #6d28d9; }
+  .t-out { background: #e5e7eb; color: #374151; }
+  .phase { border-right: 5px solid var(--primary); }
+  .phase .meta { color: var(--muted); font-size: 13.5px; margin-bottom: 8px; }
+  .accept { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 16px; margin-top: 12px; }
+  .risk { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 16px; margin-top: 10px; }
+  .note { background: #ecfeff; border: 1px solid #a5f3fc; border-radius: 8px; padding: 10px 16px; margin: 10px 0; }
+  .gap { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 16px; margin: 10px 0; }
+  .accept h4, .risk h4, .note h4, .gap h4 { margin: 0 0 4px; }
+  .wf { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 12px 0; background: #fafafa; }
+  .wf h4 { margin-top: 0; color: var(--primary-dark); }
+  .wf ol { margin: 6px 0 0; padding-right: 22px; }
+  .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .status-grid div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: #fff; font-size: 13px; }
+  .status-grid b { display: block; font-size: 13.5px; }
+  .mermaid { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 16px; overflow-x: auto; direction: ltr; text-align: left; font-family: Consolas, monospace; font-size: 12.5px; white-space: pre; line-height: 1.5; margin: 10px 0; }
+  @media (max-width: 760px) {
+    .wrap { padding: 12px 10px 40px; }
+    nav.toc ol { columns: 1; }
+    section { padding: 14px; }
+    header.hero { padding: 18px 16px; }
+    header.hero h1 { font-size: 20px; }
+    table, thead, tbody, th, td, tr { display: block; }
+    thead { display: none; }
+    tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; background: #fff; overflow: hidden; }
+    td { border: none; border-bottom: 1px solid #f1f5f9; }
+    td:last-child { border-bottom: none; }
+    td::before { content: attr(data-label); display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>موديول شيكات القبض والدفع</h1>
+  <p>وثيقة موحّدة: خطة تنفيذ + PRD + SRS + مسارات المستخدم. الشيكات عمليات في <code>ot_head</code> حسب <code>pro_tybe</code>، لها دورة حياة مرحلية — مش رقم في بيان سند نقدي، ومش دفتر منفصل.</p>
+  <div class="meta">
+    <span class="chip">Kody ERP</span>
+    <span class="chip">6 عمليات ot_head</span>
+    <span class="chip">pro_tybe 24–29</span>
+    <span class="chip">migration من 061</span>
+    <span class="chip">عربي RTL · PHP · mysqli · RBAC</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>المحتوى</strong>
+  <ol>
+    <li><a href="#context">الوضع الحالي والفجوة</a></li>
+    <li><a href="#prd">PRD — متطلبات المنتج</a></li>
+    <li><a href="#srs">SRS — المواصفات الفنية</a></li>
+    <li><a href="#workflows">User Workflows</a></li>
+    <li><a href="#plan">خطة التنفيذ بالمراحل</a></li>
+    <li><a href="#acceptance">معايير القبول والمخاطر</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<section id="context">
+  <h2>1. الوضع الحالي والفجوة</h2>
+
+  <div class="stats">
+    <div class="stat"><b>ot_head</b>مصدر العمليات</div>
+    <div class="stat"><b>pro_tybe</b>تمييز النوع</div>
+    <div class="stat"><b>0</b>أنواع شيكات حاليًا</div>
+    <div class="stat"><b>نقدي فورًا</b>أثر السند 1/2</div>
+  </div>
+
+  <div class="gap">
+    <h4>الفجوة</h4>
+    العمليات المالية في Kody أصلها صفوف في <code>ot_head</code> مميّزة بـ <code>pro_tybe</code> (1 قبض، 2 صرف، 16 تحويل، 21/22 متعدد…). مفيش أنواع لـ: شيك قبض، شيك دفع، تحصيل قبض، تحصيل دفع، تظهير، أو تغيير حافظة — رقم الشيك بيتكتب يدوي في بيان السند النقدي فقط.
+  </div>
+
+  <div class="note">
+    <h4>قرار معماري معتمد</h4>
+    موديول الشيكات <strong>مش جدول عمليات موازي</strong>. العمليات الست = صفوف في <code>ot_head</code> بأنواع <code>pro_tybe</code> 24–29، مع ربط التابعة عبر <code>op2</code> لرأس الشيك.
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="prd">
+  <h2>2. PRD — Product Requirements Document</h2>
+
+  <h3>2.1 الرؤية</h3>
+  <p>تمكين المحاسب من إدارة دورة الشيك عبر <strong>ست عمليات في <code>ot_head</code></strong> لكل منها <code>pro_tybe</code>: شيك قبض، شيك دفع، تحصيل قبض، تحصيل دفع، تظهير، تغيير حافظة.</p>
+
+  <h3>2.2 المستخدمون المستهدفون</h3>
+  <table>
+    <thead><tr><th>الدور</th><th>الاحتياج الأساسي</th></tr></thead>
+    <tbody>
+      <tr><td data-label="الدور">محاسب / أمين خزنة</td><td data-label="الاحتياج الأساسي">تسجيل شيك قبض/دفع، تحصيل، تظهير، نقل بين الحافظات، تقارير استحقاق</td></tr>
+      <tr><td data-label="الدور">مدير مالي</td><td data-label="الاحتياج الأساسي">متابعة الحافظات والشيكات المستحقة/المتأخرة</td></tr>
+      <tr><td data-label="الدور">كاشير / مبيعات</td><td data-label="الاحتياج الأساسي">استلام شيك على فاتورة مبيعات (مرحلة لاحقة اختيارية)</td></tr>
+      <tr><td data-label="الدور">مشتريات</td><td data-label="الاحتياج الأساسي">إصدار شيك دفع لمورد مقابل فاتورة/رصيد</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.3 الأهداف</h3>
+  <ul>
+    <li>ست عمليات شيك في <code>pro_tybes</code> / <code>ot_head</code> بنفس نمط السندات.</li>
+    <li>فصل الشيك عن سند القبض/الصرف النقدي الفوري (أنواع 1 و 2).</li>
+    <li>دورة: إنشاء قبض/دفع ← (تظهير أو تغيير حافظة) ← تحصيل قبض أو تحصيل دفع.</li>
+    <li>تقارير محفظة/حافظة/استحقاق من استعلام <code>ot_head</code>.</li>
+    <li>RBAC كامل بدون hardcode لأدوار.</li>
+  </ul>
+
+  <h3>2.4 نطاق المنتج (In / Out)</h3>
+  <table>
+    <thead><tr><th>البند</th><th>الأولوية</th><th>النطاق</th></tr></thead>
+    <tbody>
+      <tr><td data-label="البند">شيك قبض (من عميل/طرف مدين)</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">شيك دفع (لمورد/طرف دائن)</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">تحصيل شيك قبض + تحصيل شيك دفع</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">تظهير شيك + تغيير حافظة شيك</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">حالات: مفتوح / مظهَّر / محصل / ملغى</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">تاريخ استحقاق + فلترة المتأخر</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">قيود محاسبية لكل انتقال حالة</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td><td data-label="النطاق">داخل v1</td></tr>
+      <tr><td data-label="البند">ربط اختياري بفاتورة/سند</td><td data-label="الأولوية"><span class="tag t-should">Should</span></td><td data-label="النطاق">v1 جزئي / يكتمل v1.1</td></tr>
+      <tr><td data-label="البند">دفتر شيكات (تسلسل دفاتر صادرة)</td><td data-label="الأولوية"><span class="tag t-should">Should</span></td><td data-label="النطاق">v1.1</td></tr>
+      <tr><td data-label="البند">دفع بشيك من شاشات POS</td><td data-label="الأولوية"><span class="tag t-could">Could</span></td><td data-label="النطاق">v2</td></tr>
+      <tr><td data-label="البند">ارتداد شيك</td><td data-label="الأولوية"><span class="tag t-out">Out</span></td><td data-label="النطاق">مش ضمن العمليات الست — لاحقًا إن لزم</td></tr>
+      <tr><td data-label="البند">طباعة صورة شيك بنكي / تكامل بنك</td><td data-label="الأولوية"><span class="tag t-out">Out</span></td><td data-label="النطاق">خارج النطاق الحالي</td></tr>
+      <tr><td data-label="البند">شيكات إلكترونية / API بنوك</td><td data-label="الأولوية"><span class="tag t-out">Out</span></td><td data-label="النطاق">خارج النطاق</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.5 القرارات الوظيفية المعتمدة</h3>
+  <div class="decisions">
+    <div><b>مصدر الحقيقة</b>العمليات في <code>ot_head</code> حسب <code>pro_tybe</code></div>
+    <div><b>العمليات الست</b>شيك قبض · شيك دفع · تحصيل شيك قبض · تحصيل شيك دفع · تظهير شيك · تغيير حافظة شيك</div>
+    <div><b>الربط</b>عمليات التحصيل/التظهير/تغيير الحافظة تشير بـ <code>op2</code> لرأس الشيك (24 أو 25)</div>
+    <div><b>أثر محاسبي مرحلي</b>الإنشاء ≠ التحصيل؛ كل عملية لها قيد عبر <code>is_journal=1</code></div>
+    <div><b>الحافظة</b>حساب/كيان يحفظ الشيك المفتوح (أوراق قبض أو حافظة فرعية) — تتغير بعملية «تغيير حافظة»</div>
+    <div><b>التظهير</b>نقل ملكية/حق الشيك لطرف آخر مع أثر محاسبي مناسب</div>
+    <div><b>الثوابت</b>في <code>InvoiceProcessor::ACCOUNTING_TYPES</code></div>
+    <div><b>خارج v1</b>ارتداد الشيك ليس ضمن العمليات الست الحالية (يُضاف لاحقًا لو لزم)</div>
+  </div>
+
+  <h3>2.6 قصص المستخدم (User Stories)</h3>
+  <table>
+    <thead><tr><th>#</th><th>القصة</th><th>الأولوية</th></tr></thead>
+    <tbody>
+      <tr><td data-label="#">US-01</td><td data-label="القصة">كمحاسب أسجّل <strong>شيك قبض</strong> من عميل برقم واستحقاق ومبلغ داخل حافظة</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-02</td><td data-label="القصة">كمحاسب أسجّل <strong>شيك دفع</strong> لمورد من بنكنا/دفتر الشيكات</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-03</td><td data-label="القصة">كمحاسب أنفّذ <strong>تحصيل شيك قبض</strong> فيستقر المبلغ في البنك وتُصفّى أوراق القبض</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-04</td><td data-label="القصة">كمحاسب أنفّذ <strong>تحصيل شيك دفع</strong> (صرف الشيك) فيخرج من أوراق الدفع على البنك</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-05</td><td data-label="القصة">كمحاسب أعمل <strong>تظهير شيك</strong> لطرف آخر مع تحديث الالتزامات</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-06</td><td data-label="القصة">كمحاسب أغيّر <strong>حافظة الشيك</strong> من حافظة لأخرى بدون تحصيل</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-07</td><td data-label="القصة">كمدير مالي أشوف الشيكات حسب الحافظة والاستحقاق</td><td data-label="الأولوية"><span class="tag t-must">Must</span></td></tr>
+      <tr><td data-label="#">US-08</td><td data-label="القصة">كمحاسب أربط الشيك بفاتورة اختيارياً</td><td data-label="الأولوية"><span class="tag t-should">Should</span></td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.7 حالات الشيك (على رأس 24/25)</h3>
+  <div class="status-grid">
+    <div><b>open</b>مفتوح في حافظة — بعد شيك قبض/دفع</div>
+    <div><b>endorsed</b>مُظهَّر — بعد عملية تظهير</div>
+    <div><b>collected</b>محصّل — بعد تحصيل قبض أو تحصيل دفع</div>
+    <div><b>cancelled</b>ملغى قبل التحصيل</div>
+  </div>
+
+  <h3>2.8 مقاييس النجاح</h3>
+  <ul>
+    <li>يمكن تتبع أي شيك من الإنشاء حتى الإغلاق بدون كتابة رقم في بيان حر فقط.</li>
+    <li>رصيد «أوراق قبض/دفع» يطابق مجموع الشيكات المفتوحة في المحفظة/تحت التحصيل.</li>
+    <li><code>tests/check_authorize.php</code> = 0 مشاكل بعد إضافة الصفحات.</li>
+    <li>مستخدم بدون صلاحية لا يرى اللينك ولا يقدر يعمل POST على <code>do/</code>.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="srs">
+  <h2>3. SRS — Software Requirements Specification</h2>
+
+  <h3>3.1 المعمارية داخل Kody</h3>
+  <ul>
+    <li><strong>كل عملية من الست = صف <code>ot_head</code></strong> بنوع من <code>pro_tybes</code>، بنفس أسلوب السندات.</li>
+    <li><strong>رأس الشيك:</strong> شيك قبض (24) أو شيك دفع (25) — بيانات الشيك + الحافظة الحالية + الحالة.</li>
+    <li><strong>عمليات لاحقة:</strong> تحصيل قبض / تحصيل دفع / تظهير / تغيير حافظة — صفوف أخرى بـ <code>op2 = id</code> الرأس.</li>
+    <li>منطق مشترك في <code>ChequeProcessor</code>؛ الأنواع من <code>ACCOUNTING_TYPES</code>.</li>
+  </ul>
+
+  <h3>3.1.1 العمليات الست (<code>pro_tybe</code>) — معتمدة</h3>
+  <table>
+    <thead><tr><th>الكود</th><th>الثابت</th><th>الاسم</th><th>النوع</th><th>المعنى</th></tr></thead>
+    <tbody>
+      <tr><td data-label="الكود"><code>24</code></td><td data-label="الثابت"><code>CHEQUE_RECEIVE</code></td><td data-label="الاسم">شيك قبض</td><td data-label="النوع">رأس</td><td data-label="المعنى">استلام ورقة من عميل/طرف → أوراق قبض + حافظة</td></tr>
+      <tr><td data-label="الكود"><code>25</code></td><td data-label="الثابت"><code>CHEQUE_PAY</code></td><td data-label="الاسم">شيك دفع</td><td data-label="النوع">رأس</td><td data-label="المعنى">إصدار ورقة لمورد/طرف → أوراق دفع</td></tr>
+      <tr><td data-label="الكود"><code>26</code></td><td data-label="الثابت"><code>CHEQUE_COLLECT_RECEIVE</code></td><td data-label="الاسم">تحصيل شيك قبض</td><td data-label="النوع">تابع</td><td data-label="المعنى"><code>op2→24</code> تصفية أوراق القبض على البنك</td></tr>
+      <tr><td data-label="الكود"><code>27</code></td><td data-label="الثابت"><code>CHEQUE_COLLECT_PAY</code></td><td data-label="الاسم">تحصيل شيك دفع</td><td data-label="النوع">تابع</td><td data-label="المعنى"><code>op2→25</code> صرف الشيك من البنك / تصفية أوراق الدفع</td></tr>
+      <tr><td data-label="الكود"><code>28</code></td><td data-label="الثابت"><code>CHEQUE_ENDORSE</code></td><td data-label="الاسم">تظهير شيك</td><td data-label="النوع">تابع</td><td data-label="المعنى"><code>op2→24</code> (عادة) نقل الشيك لطرف جديد</td></tr>
+      <tr><td data-label="الكود"><code>29</code></td><td data-label="الثابت"><code>CHEQUE_PORTFOLIO_MOVE</code></td><td data-label="الاسم">تغيير حافظة شيك</td><td data-label="النوع">تابع</td><td data-label="المعنى"><code>op2→24|25</code> نقل بين حافظتين بدون تحصيل</td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:8px">الأرقام 24–29 مقترحة. التثبيت في migration بعد التأكد أنها فاضية في كل tenant.</p>
+
+  <h3>3.2 متطلبات وظيفية (FR)</h3>
+  <table>
+    <thead><tr><th>ID</th><th>المتطلب</th></tr></thead>
+    <tbody>
+      <tr><td data-label="ID">FR-01</td><td data-label="المتطلب"><strong>شيك قبض (24):</strong> رقم الشيك، بنك الشيك، تواريخ التحرير/الاستحقاق، المبلغ، الطرف، الحافظة، ربط فاتورة اختياري → قيد مدين أوراق قبض / دائن العميل</td></tr>
+      <tr><td data-label="ID">FR-02</td><td data-label="المتطلب"><strong>شيك دفع (25):</strong> نفس بيانات الورقة + بنكنا الدافع → قيد مدين المورد / دائن أوراق دفع</td></tr>
+      <tr><td data-label="ID">FR-03</td><td data-label="المتطلب"><strong>تحصيل شيك قبض (26):</strong> صف تابع <code>op2=رأس24</code> — مدين البنك / دائن أوراق قبض (أو الحافظة الحالية) → <code>collected</code></td></tr>
+      <tr><td data-label="ID">FR-04</td><td data-label="المتطلب"><strong>تحصيل شيك دفع (27):</strong> صف تابع <code>op2=رأس25</code> — مدين أوراق دفع / دائن البنك → <code>collected</code></td></tr>
+      <tr><td data-label="ID">FR-05</td><td data-label="المتطلب"><strong>تظهير شيك (28):</strong> اختيار الطرف المُظهَّر إليه؛ نقل الالتزام من الحافظة/أوراق القبض إلى الطرف الجديد حسب السياسة المحاسبية؛ تحديث حالة الرأس <code>endorsed</code></td></tr>
+      <tr><td data-label="ID">FR-06</td><td data-label="المتطلب"><strong>تغيير حافظة (29):</strong> من حافظة → إلى حافظة؛ قيد تحويل بين حسابي الحافظتين (إن كانتا حسابين مختلفين) بدون تحصيل بنكي</td></tr>
+      <tr><td data-label="ID">FR-07</td><td data-label="المتطلب">قائمة الرؤوس: <code>pro_tybe IN (24,25)</code> مع فلتر حافظة / حالة / استحقاق / رقم شيك</td></tr>
+      <tr><td data-label="ID">FR-08</td><td data-label="المتطلب">تايملاين: <code>op2 = رأس.id AND pro_tybe IN (26,27,28,29)</code></td></tr>
+      <tr><td data-label="ID">FR-09</td><td data-label="المتطلب">منع التحصيل بعد <code>collected</code>؛ منع تغيير حافظة/تظهير بعد التحصيل</td></tr>
+      <tr><td data-label="ID">FR-10</td><td data-label="المتطلب">تقرير استحقاق من <code>accural_date</code> للرؤوس المفتوحة</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.3 متطلبات غير وظيفية (NFR)</h3>
+  <ul>
+    <li><strong>NFR-01 أمان:</strong> prepared statements، RBAC على الصفحات و<code>do/</code>، أزرار الأكشن ملفوفة بـ <code>Can::check</code> من السيرفر.</li>
+    <li><strong>NFR-02 تعدد المستأجرين:</strong> لا افتراض لاسم DB؛ الـ migration يشتغل لكل tenant.</li>
+    <li><strong>NFR-03 اتساق محاسبي:</strong> كل انتقال حالة مؤثر داخل transaction؛ فشل القيد = فشل العملية.</li>
+    <li><strong>NFR-04 UX:</strong> عربي RTL، نفس لغة AdminLTE/jQuery الحالية، رسائل خطأ عربي.</li>
+    <li><strong>NFR-05 قابلية الصيانة:</strong> منطق مشترك في <code>ChequeProcessor</code>؛ أرقام الأنواع من ثوابت مش magic numbers مبعثرة.</li>
+  </ul>
+
+  <h3>3.4 نموذج البيانات المقترح (على ot_head)</h3>
+  <p>الرأس والحدث = صفوف <code>ot_head</code>. Mapping الحقول المقترح لرأس الشيك:</p>
+  <table>
+    <thead><tr><th>حقل ot_head</th><th>المعنى في الشيك</th></tr></thead>
+    <tbody>
+      <tr><td data-label="حقل"><code>pro_tybe</code></td><td data-label="المعنى">24–29 حسب العملية</td></tr>
+      <tr><td data-label="حقل"><code>pro_id</code> / <code>pro_num</code></td><td data-label="المعنى">مسلسل داخل النوع</td></tr>
+      <tr><td data-label="حقل"><code>pro_serial</code></td><td data-label="المعنى">رقم الشيك البنكي (على الرأس)</td></tr>
+      <tr><td data-label="حقل"><code>pro_date</code></td><td data-label="المعنى">تاريخ العملية / التحرير</td></tr>
+      <tr><td data-label="حقل"><code>accural_date</code></td><td data-label="المعنى">تاريخ الاستحقاق (رأس)</td></tr>
+      <tr><td data-label="حقل"><code>pro_value</code></td><td data-label="المعنى">المبلغ</td></tr>
+      <tr><td data-label="حقل"><code>acc1</code> / <code>acc2</code></td><td data-label="المعنى">طرفي القيد حسب نوع العملية</td></tr>
+      <tr><td data-label="حقل"><code>acc_fund</code></td><td data-label="المعنى">الحافظة الحالية أو البنك حسب العملية</td></tr>
+      <tr><td data-label="حقل"><code>cheque_bank_name</code></td><td data-label="المعنى">بنك الورقة المكتوب عليها</td></tr>
+      <tr><td data-label="حقل"><code>cheque_status</code></td><td data-label="المعنى">open / endorsed / collected / cancelled على الرأس</td></tr>
+      <tr><td data-label="حقل"><code>op2</code></td><td data-label="المعنى">في 26–29: id الرأس؛ في الرأس: فاتورة اختيارية</td></tr>
+      <tr><td data-label="حقل"><code>is_finance</code> / <code>is_journal</code></td><td data-label="المعنى">1 / 1</td></tr>
+    </tbody>
+  </table>
+
+<pre><code>-- update/061_cheques_ot_head_types.sql (مقترح)
+
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 24, 'شيك قبض', NULL, 24, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 24);
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 25, 'شيك دفع', NULL, 25, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 25);
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 26, 'تحصيل شيك قبض', NULL, 26, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 26);
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 27, 'تحصيل شيك دفع', NULL, 27, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 27);
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 28, 'تظهير شيك', NULL, 28, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 28);
+INSERT INTO `pro_tybes` (`id`, `pname`, `ptext`, `ptybe`, `info`)
+SELECT 29, 'تغيير حافظة شيك', NULL, 29, NULL WHERE NOT EXISTS (SELECT 1 FROM `pro_tybes` WHERE `id` = 29);
+
+ALTER TABLE `ot_head`
+  ADD COLUMN `cheque_status` VARCHAR(20) NULL
+    COMMENT 'open|endorsed|collected|cancelled — لرؤوس 24/25'
+    AFTER `payment_status`,
+  ADD COLUMN `cheque_bank_name` VARCHAR(150) NULL
+    COMMENT 'بنك الشيك المكتوب عليه'
+    AFTER `cheque_status`;
+
+ALTER TABLE `ot_head`
+  ADD INDEX `idx_ot_cheques_due` (`pro_tybe`, `isdeleted`, `cheque_status`, `accural_date`);
+
+-- صلاحيات cheques.* + إعداد حسابات أوراق قبض/دفع + تعريف الحافظات (حسابات)
+</code></pre>
+
+  <div class="note">
+    <h4>ليه مش جدول cheques منفصل؟</h4>
+    عشان التقارير، الحذف، القيود، الترقيم، و<code>op2</code>، والصلاحيات على المسارات تفضل على نفس مسار باقي العمليات في النظام. أي بيانات زيادة للشيك تتمدد على <code>ot_head</code> أو جدول تفاصيل 1:1 بـ <code>ot_id</code> — مش دفتر حركات بديل.
+  </div>
+
+  <h3>3.5 القيود المحاسبية (كل عملية = ot_head + journal)</h3>
+  <table>
+    <thead><tr><th>العملية</th><th>القيد المقترح</th></tr></thead>
+    <tbody>
+      <tr><td data-label="العملية">24 شيك قبض</td><td data-label="القيد">مدين الحافظة/أوراق قبض — دائن العميل</td></tr>
+      <tr><td data-label="العملية">25 شيك دفع</td><td data-label="القيد">مدين المورد — دائن أوراق دفع</td></tr>
+      <tr><td data-label="العملية">26 تحصيل شيك قبض</td><td data-label="القيد">مدين البنك — دائن الحافظة/أوراق قبض</td></tr>
+      <tr><td data-label="العملية">27 تحصيل شيك دفع</td><td data-label="القيد">مدين أوراق دفع — دائن البنك</td></tr>
+      <tr><td data-label="العملية">28 تظهير شيك</td><td data-label="القيد">مدين الطرف المُظهَّر إليه — دائن الحافظة/أوراق قبض (أو مسار متفق: تحويل التزام)</td></tr>
+      <tr><td data-label="العملية">29 تغيير حافظة</td><td data-label="القيد">مدين الحافظة الجديدة — دائن الحافظة القديمة (نفس المبلغ)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <h4>الحافظة</h4>
+    الحافظة = حساب من <code>acc_head</code> (أوراق قبض عامة أو حافظات فرعية). تُحفظ على رأس الشيك في <code>acc_fund</code> (أو عمود مخصص) وتُحدَّث عند العملية 29.
+  </div>
+
+  <h3>3.6 الصلاحيات المقترحة</h3>
+  <table>
+    <thead><tr><th>الاسم</th><th>الوصف</th></tr></thead>
+    <tbody>
+      <tr><td data-label="الاسم"><code>cheques.view</code></td><td data-label="الوصف">عرض القائمة والتفاصيل والتقارير</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.add</code></td><td data-label="الوصف">شيك قبض + شيك دفع</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.edit</code></td><td data-label="الوصف">تعديل رأس مفتوح قبل التحصيل</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.delete</code></td><td data-label="الوصف">إلغاء/حذف ناعم قبل التحصيل</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.collect_receive</code></td><td data-label="الوصف">تحصيل شيك قبض (26)</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.collect_pay</code></td><td data-label="الوصف">تحصيل شيك دفع (27)</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.endorse</code></td><td data-label="الوصف">تظهير شيك (28)</td></tr>
+      <tr><td data-label="الاسم"><code>cheques.move_portfolio</code></td><td data-label="الوصف">تغيير حافظة شيك (29)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.7 الشاشات والملفات المقترحة</h3>
+  <table>
+    <thead><tr><th>الملف</th><th>الغرض</th><th>صلاحية</th></tr></thead>
+    <tbody>
+      <tr><td data-label="الملف"><code>cheques.php</code></td><td data-label="الغرض">قائمة رؤوس 24/25</td><td data-label="صلاحية"><code>cheques.view</code></td></tr>
+      <tr><td data-label="الملف"><code>add_cheque.php</code></td><td data-label="الغرض"><code>?t=receive|pay</code> إنشاء رأس</td><td data-label="صلاحية"><code>cheques.add</code></td></tr>
+      <tr><td data-label="الملف"><code>cheque_view.php</code></td><td data-label="الغرض">تفاصيل + أزرار تحصيل/تظهير/حافظة + تايملاين</td><td data-label="صلاحية"><code>cheques.view</code></td></tr>
+      <tr><td data-label="الملف"><code>cheques_due_report.php</code></td><td data-label="الغرض">استحقاق / حسب حافظة</td><td data-label="صلاحية"><code>cheques.view</code></td></tr>
+      <tr><td data-label="الملف"><code>do/doadd_cheque.php</code></td><td data-label="الغرض">حفظ رأس 24 أو 25</td><td data-label="صلاحية"><code>cheques.add/edit</code></td></tr>
+      <tr><td data-label="الملف"><code>do/docheque_event.php</code></td><td data-label="الغرض">عمليات 26–29 بـ <code>op2</code></td><td data-label="صلاحية">حسب الحدث</td></tr>
+      <tr><td data-label="الملف"><code>classes/ChequeProcessor.php</code></td><td data-label="الغرض">التحقق + ot_head + journal + status</td><td data-label="صلاحية">—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.8 قواعد الحالة</h3>
+<pre><code>رأس 24 (شيك قبض):
+  إنشاء 24          → open
+  عملية 29 حافظة    → open (تحديث acc_fund)
+  عملية 28 تظهير    → endorsed
+  عملية 26 تحصيل    → collected
+  إلغاء قبل تحصيل   → cancelled
+
+رأس 25 (شيك دفع):
+  إنشاء 25          → open
+  عملية 29 حافظة    → open (إن انطبق)
+  عملية 27 تحصيل    → collected
+  إلغاء             → cancelled
+
+عمليات تابعة: op2 = head.id AND pro_tybe IN (26,27,28,29)
+بعد collected: ممنوع 26/27/28/29
+</code></pre>
+
+  <h3>3.9 تكامل السايدبار</h3>
+  <p>قسم جديد تحت السندات أو الحسابات:</p>
+  <ul>
+    <li>الشيكات → <code>cheques.php</code></li>
+    <li>إضافة شيك قبض → <code>add_cheque.php?t=receive</code></li>
+    <li>إضافة شيك دفع → <code>add_cheque.php?t=pay</code></li>
+    <li>تقرير الاستحقاق → <code>cheques_due_report.php</code></li>
+  </ul>
+  <p>اللينكات بدون <code>if</code> صلاحية في السايدبار؛ <code>Can::filterMenu</code> يخفيها. كل ملف جديد في <code>rbac_routes.php</code>.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="workflows">
+  <h2>4. User Workflows</h2>
+
+  <h3>4.1 خريطة عامة (كل صندوق = صف ot_head)</h3>
+  <div class="mermaid">شيك قبض 24 ──┬── 29 تغيير حافظة ──┐
+               ├── 28 تظهير ─────────┼── 26 تحصيل شيك قبض → collected
+               └────────────────────┘
+
+شيك دفع 25 ─── 29 تغيير حافظة؟ ─── 27 تحصيل شيك دفع → collected</div>
+
+  <div class="wf" id="wf-receive">
+    <h4>WF-01 — شيك قبض ثم تحصيله</h4>
+    <div class="flow">
+      <span class="ok">24 شيك قبض</span><span class="arrow">←</span>
+      <span>29 حافظة؟</span><span class="arrow">←</span>
+      <span class="ok">26 تحصيل شيك قبض</span>
+    </div>
+    <ol>
+      <li><code>add_cheque.php?t=receive</code> → <code>ot_head</code> نوع 24 + قيد أوراق قبض/حافظة، حالة <code>open</code>.</li>
+      <li>اختياريًا 29 لنقل الحافظة.</li>
+      <li>عند الاستحقاق: 26 بـ <code>op2=رأس</code> + قيد البنك → <code>collected</code>.</li>
+    </ol>
+  </div>
+
+  <div class="wf">
+    <h4>WF-02 — شيك دفع ثم تحصيله (الصرف)</h4>
+    <div class="flow">
+      <span class="ok">25 شيك دفع</span><span class="arrow">←</span>
+      <span class="ok">27 تحصيل شيك دفع</span>
+    </div>
+    <ol>
+      <li><code>add_cheque.php?t=pay</code> → نوع 25 + قيد أوراق دفع.</li>
+      <li>عملية 27 تصرف من البنك وتغلق الرأس.</li>
+    </ol>
+  </div>
+
+  <div class="wf">
+    <h4>WF-03 — تظهير شيك قبض</h4>
+    <div class="flow">
+      <span class="ok">24 مفتوح</span><span class="arrow">←</span>
+      <span class="warn">28 تظهير لطرف جديد</span><span class="arrow">←</span>
+      <span>endorsed</span>
+    </div>
+    <ol>
+      <li>من التفاصيل → تظهير (<code>cheques.endorse</code>).</li>
+      <li>اختيار الطرف المُظهَّر إليه → صف 28 بـ <code>op2</code> + قيد التظهير.</li>
+      <li>الرأس → <code>endorsed</code> (لا يُحصَّل لاحقًا كشيك ملكنا إلا بسياسة واضحة).</li>
+    </ol>
+  </div>
+
+  <div class="wf">
+    <h4>WF-04 — تغيير حافظة شيك</h4>
+    <div class="flow">
+      <span>حافظة أ</span><span class="arrow">←</span>
+      <span class="ok">29 تغيير حافظة</span><span class="arrow">←</span>
+      <span>حافظة ب</span>
+    </div>
+    <ol>
+      <li>يختار المستخدم الحافظة الجديدة.</li>
+      <li>صف 29: مدين الحافظة الجديدة / دائن القديمة؛ تحديث <code>acc_fund</code> على الرأس.</li>
+      <li>الحالة تبقى <code>open</code>.</li>
+    </ol>
+  </div>
+
+  <div class="wf">
+    <h4>WF-05 — متابعة الاستحقاقات</h4>
+    <ol>
+      <li>تقرير حسب <code>accural_date</code> والحافظة.</li>
+      <li>من الصف: تحصيل قبض (26) أو تحصيل دفع (27) حسب نوع الرأس.</li>
+    </ol>
+  </div>
+
+  <h3>4.2 حالات الحافة</h3>
+  <ul>
+    <li>عميل/مورد <code>cash_only=1</code>: ممنوع على شيك — رسالة واضحة.</li>
+    <li>تظهير بعد تحصيل: ممنوع.</li>
+    <li>تغيير حافظة بعد تحصيل أو تظهير: ممنوع.</li>
+    <li>تحصيل 26 على رأس 25 أو 27 على رأس 24: مرفوض في السيرفر.</li>
+    <li>فترة مغلقة: منع أي عملية بتاريخ داخلها.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="plan">
+  <h2>5. خطة التنفيذ</h2>
+
+  <section class="phase" style="border:none;padding:0;margin:0;">
+    <h3>المرحلة 0 — أنواع ot_head + أعمدة + صلاحيات <span class="tag t-must">أساسي</span></h3>
+    <p class="meta">ملف: <code>update/061_cheques_ot_head_types.sql</code> · تقدير: صغير</p>
+    <ul>
+      <li><code>INSERT</code> في <code>pro_tybes</code> للأنواع الست 24–29.</li>
+      <li>أعمدة <code>cheque_status</code> / <code>cheque_bank_name</code> على <code>ot_head</code> + فهرس.</li>
+      <li>إعدادات أوراق قبض/دفع + تعريف الحافظات.</li>
+      <li>صلاحيات: view/add/edit/delete/collect_receive/collect_pay/endorse/move_portfolio.</li>
+    </ul>
+    <div class="accept">
+      <h4>قبول المرحلة</h4>
+      الأنواع الست في <code>pro_tybes</code>؛ الأعمدة موجودة؛ الصلاحيات في الأدوار.
+    </div>
+  </section>
+
+  <h3>المرحلة 1 — المحرك على ot_head <span class="tag t-must">أساسي</span></h3>
+  <p class="meta">ملفات: <code>classes/ChequeProcessor.php</code> + <code>ACCOUNTING_TYPES</code> · تقدير: متوسط</p>
+  <ul>
+    <li>إنشاء رأس 24 و 25 (ترقيم لكل نوع).</li>
+    <li>عمليات 26 تحصيل قبض، 27 تحصيل دفع، 28 تظهير، 29 تغيير حافظة بـ <code>op2</code>.</li>
+    <li>قيود journal + تحديث حالة/حافظة الرأس داخل transaction.</li>
+  </ul>
+
+  <h3>المرحلة 2 — الواجهات الأساسية <span class="tag t-must">أساسي</span></h3>
+  <p class="meta">صفحات القائمة/الإضافة/التفاصيل + <code>do/</code> · تقدير: متوسط-كبير</p>
+  <ul>
+    <li><code>cheques.php</code> / <code>add_cheque.php</code> / <code>cheque_view.php</code>.</li>
+    <li><code>do/doadd_cheque.php</code> و <code>do/docheque_event.php</code>.</li>
+    <li>تسجيل المسارات في <code>rbac_routes.php</code> + لينكات السايدبار.</li>
+    <li>أزرار الأكشن ملفوفة بـ PHP حسب الصلاحية والحالة.</li>
+    <li>تشغيل <code>php tests/check_authorize.php</code> → 0.</li>
+  </ul>
+
+  <h3>المرحلة 3 — التقارير والطباعة <span class="tag t-should">مهم</span></h3>
+  <ul>
+    <li>تقرير استحقاق / متأخر / محفظة / مرتد.</li>
+    <li>طباعة إيصال داخلي للشيك.</li>
+    <li>عدادات في الداشبورد (اختياري): شيكات تستحق اليوم.</li>
+  </ul>
+
+  <h3>المرحلة 4 — الربط بالفواتير ودفتر الشيكات <span class="tag t-could">لاحق</span></h3>
+  <ul>
+    <li>اختيار فواتير مفتوحة وتخصيص مبلغ الشيك عليها.</li>
+    <li>جدول <code>cheque_books</code> لتسلسل الشيكات الصادرة.</li>
+    <li>خيار دفع بشيك من فاتورة المبيعات/المشتريات (مش POS أولًا).</li>
+  </ul>
+
+  <h3>ترتيب تنفيذ مقترح داخل المرحلة 2</h3>
+  <div class="flow">
+    <span>migration</span><span class="arrow">→</span>
+    <span>ChequeProcessor</span><span class="arrow">→</span>
+    <span>do/ endpoints</span><span class="arrow">→</span>
+    <span>صفحات UI</span><span class="arrow">→</span>
+    <span>sidebar + rbac_routes</span><span class="arrow">→</span>
+    <span>check_authorize</span><span class="arrow">→</span>
+    <span>تقارير</span>
+  </div>
+
+  <h3>ملفات ممنوعة التعديل حسب AGENTS.md</h3>
+  <ul>
+    <li>لا تعديل <code>db/DB.sql</code> ولا <code>backup/</code> ولا <code>logs/</code>.</li>
+    <li>لا <code>ALTER</code> داخل PHP.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="acceptance">
+  <h2>6. معايير القبول والمخاطر</h2>
+
+  <div class="accept">
+    <h4>Checklist قبول v1</h4>
+    <ul>
+      <li>شيك قبض 24 يظهر في القائمة ويؤثر على الحافظة/أوراق القبض والعميل.</li>
+      <li>تحصيل شيك قبض 26 بـ <code>op2</code> ينقل للبنك ويغلق الرأس.</li>
+      <li>شيك دفع 25 + تحصيل شيك دفع 27 يؤثر على المورد وأوراق الدفع والبنك.</li>
+      <li>تظهير 28 يحدّث الحالة إلى <code>endorsed</code>.</li>
+      <li>تغيير حافظة 29 ينقل بين حسابين ويحدّث الحافظة على الرأس.</li>
+      <li>تقرير المتأخر من رؤوس 24/25 المفتوحة حسب <code>accural_date</code>.</li>
+      <li>صلاحيات التحصيل/التظهير/الحافظة تمنع الزر وPOST معًا.</li>
+      <li><code>check_authorize.php</code> = 0.</li>
+    </ul>
+  </div>
+
+  <div class="risk">
+    <h4>مخاطر</h4>
+    <ul>
+      <li><strong>تعارض أرقام pro_tybe:</strong> التأكد أن 24–29 فاضية في كل tenant.</li>
+      <li><strong>خلط سند 1/2 مع شيك 24/25:</strong> تسمية واضحة؛ النقدي فوري والشيك مرحلي.</li>
+      <li><strong>سياسة التظهير:</strong> هل يمنع التحصيل لاحقًا دائمًا؟ يُثبَّت قبل التنفيذ.</li>
+      <li><strong>تعريف الحافظات:</strong> حسابات فرعية تحت أوراق القبض أم جدول منفصل — المقترح حسابات <code>acc_head</code>.</li>
+      <li><strong>فترات مغلقة:</strong> احترام <code>PeriodManager</code>.</li>
+    </ul>
+  </div>
+
+  <div class="accept">
+    <h4>حالة التنفيذ (2026-12-05)</h4>
+    <ul>
+      <li>تم: <code>update/061_cheques_ot_head_types.sql</code> (أنواع 24–29 + أعمدة + صلاحيات للدور 1).</li>
+      <li>تم: <code>classes/ChequeProcessor.php</code> + ثوابت في <code>InvoiceProcessor::ACCOUNTING_TYPES</code>.</li>
+      <li>تم: صفحات <code>cheques.php</code> / <code>add_cheque.php</code> / <code>cheque_view.php</code> / <code>cheques_due_report.php</code>.</li>
+      <li>تم: <code>do/doadd_cheque.php</code> + <code>do/docheque_event.php</code> + <code>rbac_routes</code> + سايدبار.</li>
+      <li>تم: صلاحيات <code>cheques.*</code> في الكتالوج والـ migration.</li>
+      <li>اختبار دخان: إنشاء قبض/دفع، تحصيل، تظهير، تغيير حافظة — ناجح.</li>
+      <li>متبقي اختياري: حقول افتراضي أوراق قبض/دفع في شاشة الإعدادات، دفتر شيكات، ربط فاتورة من الواجهة، ارتداد.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

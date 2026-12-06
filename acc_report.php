@@ -75,6 +75,16 @@ if (isset($_GET)) {
             $code = 126;
             $b1 = "?parent_id=126";
         }
+        if ($_GET['acc'] == "notes_receivable") {
+            $a01 = " AND a.code LIKE '127%' ";
+            $code = 127;
+            $b1 = "?parent_id=127";
+        }
+        if ($_GET['acc'] == "notes_payable") {
+            $a01 = " AND a.code LIKE '214%' ";
+            $code = 214;
+            $b1 = "?parent_id=214";
+        }
 }}
 
 if (isset($_GET['acc']) && $_GET['acc'] == 'delivery' && !Can::check('delivery.view')) {
@@ -102,13 +112,15 @@ $corrected_count = 0;
 $corrected_list = [];
 
 // 1. التأكد من صحة الحسابات الرئيسية والفرعية (is_basic)
-$main_accounts = ['122', '211', '121', '124', '44', '32', '212', '125', '221', '11', '213', '112', '123', '126'];
+$main_accounts = ['122', '211', '121', '124', '44', '32', '212', '125', '221', '11', '213', '112', '123', '126', '127', '214'];
 foreach ($main_accounts as $acc_code) {
     $conn->query("UPDATE acc_head SET is_basic = 1 WHERE code = '$acc_code' AND isdeleted = 0");
 }
 $conn->query("UPDATE acc_head SET is_basic = 0 WHERE code LIKE '122%' AND code != '122' AND is_basic = 1 AND isdeleted = 0");
 $conn->query("UPDATE acc_head SET is_basic = 0 WHERE code LIKE '211%' AND code != '211' AND is_basic = 1 AND isdeleted = 0");
 $conn->query("UPDATE acc_head SET is_basic = 0 WHERE code LIKE '213%' AND code != '213' AND is_basic = 1 AND isdeleted = 0");
+$conn->query("UPDATE acc_head SET is_basic = 0 WHERE code LIKE '127%' AND code != '127' AND is_basic = 1 AND isdeleted = 0");
+$conn->query("UPDATE acc_head SET is_basic = 0 WHERE code LIKE '214%' AND code != '214' AND is_basic = 1 AND isdeleted = 0");
 
 // 2. فحص الأرصدة غير المطابقة بين acc_head و journal_entries
 $check_sql = "SELECT a.id, a.code, a.aname, a.balance, 

@@ -88,6 +88,7 @@ return [
         'revenous' => 'revenues.view', 'creditors' => 'creditors.view', 'depitors' => 'debtors.view',
         'partners' => 'partners.view', 'assets' => 'assets.view', 'rentable' => 'rentables.view',
         'delivery' => 'delivery.view', 'employees' => 'employees.view',
+        'notes_receivable' => 'notes_receivable.view', 'notes_payable' => 'notes_payable.view',
     ], 'default' => 'accounts.chart'],
     'add_account.php'          => $accountAdd,
     'edit_account.php'         => 'custom',
@@ -309,6 +310,23 @@ return [
     'do/doedit_voucher.php'    => $voucher('edit'),
     'do/dodel_voucher.php'     => 'custom',
     'do/settle_credit.php'     => 'receipts.add',
+
+    // ===== الشيكات =====
+    'cheques.php'              => 'cheques.view',
+    'cheques_due_report.php'   => 'cheques.view',
+    'cheque_view.php'          => 'cheques.view',
+    'add_cheque.php' => ['param' => 't', 'map' => [
+        'receive' => 'cheques.add', '24' => 'cheques.add',
+        'pay' => 'cheques.add', '25' => 'cheques.add',
+    ], 'default' => 'cheques.add'],
+    'do/doadd_cheque.php'      => 'cheques.add',
+    'do/docheque_event.php' => ['param' => 'event', 'from' => 'request', 'map' => [
+        'collect_receive' => 'cheques.collect_receive',
+        'collect_pay' => 'cheques.collect_pay',
+        'endorse' => 'cheques.endorse',
+        'move_portfolio' => 'cheques.move_portfolio',
+        'cancel' => 'cheques.delete',
+    ], 'default' => 'cheques.view'],
 
     // ===== الحسابات العامة =====
     'add_journal.php' => ['param' => 'a', 'map' => [

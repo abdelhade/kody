@@ -36,6 +36,8 @@ return [
             ['crud' => 'suppliers',  'label' => 'الموردين',             'legacy' => 'cols:suppliers'],
             ['crud' => 'funds',      'label' => 'الخزائن',              'legacy' => 'cols:funds'],
             ['crud' => 'banks',      'label' => 'البنوك',               'legacy' => 'cols:banks'],
+            ['crud' => 'notes_receivable', 'label' => 'أوراق القبض',     'legacy' => 'cols:banks'],
+            ['crud' => 'notes_payable',    'label' => 'أوراق الدفع',     'legacy' => 'cols:credits'],
             ['crud' => 'stores',     'label' => 'المخازن',              'legacy' => 'cols:stock'],
             ['crud' => 'expenses',   'label' => 'المصروفات',            'legacy' => 'cols:expenses'],
             ['crud' => 'revenues',   'label' => 'الإيرادات',            'legacy' => 'cols:revenuses'],
@@ -140,6 +142,11 @@ return [
         'items' => [
             ['crud' => 'receipts', 'label' => 'سندات القبض', 'legacy' => 'cols:recive'],
             ['crud' => 'payments', 'label' => 'سندات الصرف', 'legacy' => 'cols:payment'],
+            ['crud' => 'cheques', 'label' => 'الشيكات', 'legacy' => 'cols:recive|payment'],
+            ['single' => 'cheques.collect_receive', 'label' => 'تحصيل شيك قبض', 'legacy' => 'cols:recive'],
+            ['single' => 'cheques.collect_pay', 'label' => 'تحصيل شيك دفع', 'legacy' => 'cols:payment'],
+            ['single' => 'cheques.endorse', 'label' => 'تظهير شيك', 'legacy' => 'cols:recive'],
+            ['single' => 'cheques.move_portfolio', 'label' => 'تغيير حافظة شيك', 'legacy' => 'cols:recive|payment'],
         ],
     ],
 
