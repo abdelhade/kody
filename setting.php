@@ -35,14 +35,13 @@ if (!Can::settingsUnlocked()):
       <div class="card shadow-sm">
         <div class="card-body">
           <h5 class="mb-3"><i class="fas fa-lock text-primary ml-2"></i> الإعدادات محمية</h5>
-          <p class="text-muted small">اكتب كلمة مرور الإعدادات عشان تفتحها (هتفضل مفتوحة نص ساعة).</p>
           <?php if ($unlockError !== ''): ?>
             <div class="alert alert-danger py-2"><?= htmlspecialchars($unlockError, ENT_QUOTES, 'UTF-8') ?></div>
           <?php endif; ?>
           <form method="post" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
             <input type="password" name="settings_unlock_password" class="form-control mb-3" placeholder="كلمة المرور" required autofocus>
-            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-unlock ml-1"></i> فتح الإعدادات</button>
+            <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-unlock ml-1"></i> فتح</button>
           </form>
         </div>
       </div>
@@ -260,7 +259,7 @@ endif;
                             <input type="text" class="form-control" id="generalLicenseKey" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"
                                    value="<?= htmlspecialchars((string) ($licenseStatus['key'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                             <div class="input-group-append">
-                              <button type="button" class="btn btn-primary js-save-license" data-input="generalLicenseKey" data-msg="generalLicenseMsg">حفظ الترخيص</button>
+                              <button type="button" class="btn btn-primary js-save-license" data-input="generalLicenseKey" data-msg="generalLicenseMsg">حفظ</button>
                             </div>
                           </div>
                           <div id="generalLicenseMsg" class="mt-2"></div>
@@ -641,7 +640,7 @@ endif;
                       <input type="text" class="form-control" id="licenseKeyInput" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" value="<?= htmlspecialchars((string) ($licenseStatus['key'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <button type="button" class="btn btn-primary mt-3 js-save-license" id="btnSaveLicense" data-input="licenseKeyInput" data-msg="licenseSaveMsg">
-                      <i class="fas fa-check ml-1"></i> تفعيل الترخيص
+                      <i class="fas fa-check ml-1"></i> تفعيل
                     </button>
                     <div id="licenseSaveMsg" class="mt-3"></div>
                   </div>
@@ -665,28 +664,28 @@ endif;
                     <div id="php-limits-status" class="alert alert-secondary mb-3">جاري قراءة حدود PHP...</div>
                     <div class="d-flex flex-wrap gap-2 mb-3" style="gap:10px;">
                       <button type="button" class="btn btn-outline-dark" id="btnApplyPhpLimits">
-                        <i class="fas fa-sliders-h ml-1"></i> تطبيق حدود PHP للنسخ الكبيرة
+                        <i class="fas fa-sliders-h ml-1"></i> حدود PHP
                       </button>
                     </div>
                     <div class="d-flex flex-wrap gap-2" style="gap:10px;">
                       <button type="button" class="btn btn-success" id="btnRunMigrations">
-                        <i class="fas fa-sync-alt ml-1"></i> تحديث قاعدة البيانات
+                        <i class="fas fa-sync-alt ml-1"></i> تحديث القاعدة
                       </button>
                       <?php if (Can::check('items.pricing')) { ?>
                       <button type="button" class="btn btn-outline-info" id="btnRecostSp">
-                        <i class="fas fa-calculator ml-1"></i> إعادة حساب التكاليف (Stored Procedure)
+                        <i class="fas fa-calculator ml-1"></i> إعادة حساب التكاليف
                       </button>
                       <?php } ?>
                       <?php if (Can::check('system.manage')) { ?>
                       <button type="button" class="btn btn-outline-secondary" id="btnRebuildCostJournals">
-                        <i class="fas fa-balance-scale ml-1"></i> إعادة بناء قيود تكلفة المبيعات
+                        <i class="fas fa-balance-scale ml-1"></i> قيود التكلفة
                       </button>
                       <?php } ?>
                       <button type="button" class="btn btn-outline-warning" id="btnRestoreBackup">
-                        <i class="fas fa-file-import ml-1"></i> استعادة نسخة احتياطية
+                        <i class="fas fa-file-import ml-1"></i> استعادة نسخة
                       </button>
                       <button type="button" class="btn btn-outline-primary" id="btnCreateNewDb">
-                        <i class="fas fa-plus-circle ml-1"></i> إنشاء قاعدة جديدة
+                        <i class="fas fa-plus-circle ml-1"></i> قاعدة جديدة
                       </button>
                       <input type="file" id="backupFileInput" accept=".sql,application/sql,text/plain" style="display:none;">
                     </div>
@@ -708,42 +707,15 @@ endif;
                       <button type="button" class="btn btn-primary" id="btnSwitchPeriod">
                         <i class="fas fa-exchange-alt ml-1"></i> تبديل لجلستي
                       </button>
-                      <button type="button" class="btn btn-outline-danger" id="btnSwitchPeriodGlobal" title="يحدّث المدة الافتراضية لكل المستخدمين">
-                        <i class="fas fa-globe ml-1"></i> تعيين كافتراضي للجميع
+                      <button type="button" class="btn btn-outline-danger" id="btnSwitchPeriodGlobal">
+                        <i class="fas fa-globe ml-1"></i> افتراضي للكل
                       </button>
-                    </div>
-
-                    <hr>
-
-                    <div class="row">
-                      <div class="col-md-6 mb-3">
-                        <h6 class="font-weight-bold text-danger"><i class="fas fa-lock ml-1"></i> قفل المدة الحالية</h6>
-                        <div class="form-group">
-                          <label>اسم القاعدة الجديدة</label>
-                          <input type="text" class="form-control" id="closeDbName" placeholder="مثال: kody_2026" pattern="[A-Za-z0-9_]{2,64}">
-                        </div>
-                        <div class="form-group">
-                          <label>وصف المدة</label>
-                          <input type="text" class="form-control" id="closeDbLabel" placeholder="مثال: مدة 2026">
-                        </div>
-                        <button type="button" class="btn btn-danger btn-block" id="btnClosePeriod">
-                          <i class="fas fa-lock ml-1"></i> قفل المدة ونقل الأرصدة
-                        </button>
-                      </div>
-                      <div class="col-md-6 mb-3">
-                        <h6 class="font-weight-bold text-info"><i class="fas fa-plus-circle ml-1"></i> قاعدة بيانات جديدة (فارغة)</h6>
-                        <div class="form-group">
-                          <label>اسم القاعدة</label>
-                          <input type="text" class="form-control" id="newDbName" placeholder="مثال: kody_demo" pattern="[A-Za-z0-9_]{2,64}">
-                        </div>
-                        <div class="form-group">
-                          <label>الوصف</label>
-                          <input type="text" class="form-control" id="newDbLabel" placeholder="مثال: تجريبي">
-                        </div>
-                        <button type="button" class="btn btn-info btn-block" id="btnCreatePeriodDb">
-                          <i class="fas fa-database ml-1"></i> إنشاء قاعدة جديدة
-                        </button>
-                      </div>
+                      <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#periodCloseModal">
+                        <i class="fas fa-lock ml-1"></i> قفل المدة
+                      </button>
+                      <button type="button" class="btn btn-info" data-toggle="modal" data-target="#periodCreateModal">
+                        <i class="fas fa-database ml-1"></i> قاعدة فارغة
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -757,7 +729,7 @@ endif;
                   </div>
                   <div class="card-body">
                     <button type="button" class="btn btn-info" id="btnGitPull">
-                      <i class="fas fa-sync-alt ml-1"></i> سحب التحديثات (Git Pull)
+                      <i class="fas fa-sync-alt ml-1"></i> سحب التحديثات
                     </button>
                     <div id="git-pull-status" class="alert alert-secondary mt-3" style="display: none; white-space: pre-wrap; font-family: monospace; direction: ltr; text-align: left; max-height: 300px; overflow-y: auto;"></div>
                   </div>
@@ -769,12 +741,9 @@ endif;
 
             <!-- زر حفظ التغييرات أسفل التبويبات -->
             <div class="card card-outline card-success shadow-sm mb-4 border-0" style="border-radius: 12px;">
-              <div class="card-body d-flex flex-wrap align-items-center justify-content-between py-3">
-                <div class="mb-2 mb-md-0 text-right">
-                  <strong class="text-dark"><i class="fas fa-save ml-2 text-success"></i> حفظ جميع التغييرات</strong>
-                </div>
+              <div class="card-body d-flex flex-wrap align-items-center justify-content-end py-3">
                 <button type="submit" class="btn btn-success btn-lg px-5 font-weight-bold" style="border-radius: 8px;">
-                  <i class="fas fa-check ml-2"></i> تأكيد الحفظ
+                  <i class="fas fa-check ml-2"></i> حفظ
                 </button>
               </div>
             </div>
@@ -856,6 +825,66 @@ endif;
         <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">إلغاء</button>
         <button type="button" class="btn btn-warning" id="dbRestoreConfirm">
           <i class="fas fa-check ml-1"></i> بدء الاستعادة
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال قفل المدة -->
+<div class="modal fade" id="periodCloseModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header bg-danger text-white py-3" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0"><i class="fas fa-lock ml-2"></i> قفل المدة</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="إغلاق">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="closeDbName">اسم القاعدة الجديدة</label>
+          <input type="text" class="form-control" id="closeDbName" dir="ltr" placeholder="kody_2026" pattern="[A-Za-z0-9_]{2,64}" autocomplete="off">
+        </div>
+        <div class="form-group mb-0">
+          <label for="closeDbLabel">الوصف</label>
+          <input type="text" class="form-control" id="closeDbLabel" placeholder="مدة 2026" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">إلغاء</button>
+        <button type="button" class="btn btn-danger" id="btnClosePeriod">
+          <i class="fas fa-lock ml-1"></i> قفل
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال قاعدة فارغة -->
+<div class="modal fade" id="periodCreateModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header bg-info text-white py-3" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0"><i class="fas fa-database ml-2"></i> قاعدة فارغة</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="إغلاق">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="newDbName">اسم القاعدة</label>
+          <input type="text" class="form-control" id="newDbName" dir="ltr" placeholder="kody_demo" pattern="[A-Za-z0-9_]{2,64}" autocomplete="off">
+        </div>
+        <div class="form-group mb-0">
+          <label for="newDbLabel">الوصف</label>
+          <input type="text" class="form-control" id="newDbLabel" placeholder="تجريبي" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">إلغاء</button>
+        <button type="button" class="btn btn-info" id="btnCreatePeriodDb">
+          <i class="fas fa-database ml-1"></i> إنشاء
         </button>
       </div>
     </div>
@@ -1055,12 +1084,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (status.pending > 0) {
       box.className = 'alert alert-warning mb-3';
-      box.innerHTML = 'يوجد <strong>' + status.pending + '</strong> تحديث ناقص من أصل ' + status.total
-        + (status.latest_applied ? ' — آخر مطبّق: <code>' + status.latest_applied + '</code>' : '');
+      box.innerHTML = 'تحديثات ناقصة: <strong>' + status.pending + '</strong>';
     } else {
       box.className = 'alert alert-success mb-3';
-      box.innerHTML = 'قاعدة البيانات محدّثة (' + status.applied + '/' + status.total + ')'
-        + (status.latest_applied ? ' — <code>' + status.latest_applied + '</code>' : '');
+      box.textContent = 'محدّثة (' + status.applied + '/' + status.total + ')';
     }
     if (list) {
       list.innerHTML = '';
@@ -1101,7 +1128,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .catch(function () { alert('خطأ في الاتصال بالخادم'); })
         .finally(function () {
           btnMig.disabled = false;
-          btnMig.innerHTML = '<i class="fas fa-sync-alt ml-1"></i> تحديث قاعدة البيانات';
+          btnMig.innerHTML = '<i class="fas fa-sync-alt ml-1"></i> تحديث القاعدة';
         });
     });
   }
@@ -1118,19 +1145,13 @@ document.addEventListener('DOMContentLoaded', function () {
     var rec = data.recommended || {};
     var adequate = data.adequate || {};
     var lines = [
-      'الرفع: ' + (cur.upload_max_filesize || '?') + ' (موصى ' + (rec.upload_max_filesize || '') + ')',
-      'POST: ' + (cur.post_max_size || '?') + ' (موصى ' + (rec.post_max_size || '') + ')',
-      'الوقت: ' + (cur.max_execution_time || '?') + ' (موصى ' + (rec.max_execution_time || '0') + ')',
-      'الذاكرة: ' + (cur.memory_limit || '?') + ' (موصى ' + (rec.memory_limit || '') + ')'
+      'الرفع: ' + (cur.upload_max_filesize || '?'),
+      'POST: ' + (cur.post_max_size || '?'),
+      'الوقت: ' + (cur.max_execution_time || '?'),
+      'الذاكرة: ' + (cur.memory_limit || '?')
     ];
-    if (adequate.ok) {
-      box.className = 'alert alert-success mb-3';
-      box.innerHTML = '<strong>حدود PHP مناسبة للنسخ الكبيرة</strong><br>' + lines.join(' | ');
-    } else {
-      box.className = 'alert alert-warning mb-3';
-      box.innerHTML = '<strong>حدود PHP تحتاج تعديل</strong><br>' + lines.join(' | ')
-        + '<br><small>' + ((adequate.issues || []).join(' — ') || '') + '</small>';
-    }
+    box.className = 'alert ' + (adequate.ok ? 'alert-success' : 'alert-warning') + ' mb-3';
+    box.textContent = 'PHP: ' + lines.join(' | ');
   }
 
   function loadPhpLimitsStatus() {
@@ -1164,7 +1185,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .finally(function () {
           btnPhpLimits.disabled = false;
-          btnPhpLimits.innerHTML = '<i class="fas fa-sliders-h ml-1"></i> تطبيق حدود PHP للنسخ الكبيرة';
+          btnPhpLimits.innerHTML = '<i class="fas fa-sliders-h ml-1"></i> حدود PHP';
         });
     });
   }
@@ -1183,7 +1204,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .catch(function () { alert('خطأ في الاتصال بالخادم'); })
         .finally(function () {
           btnCostJ.disabled = false;
-          btnCostJ.innerHTML = '<i class="fas fa-balance-scale ml-1"></i> إعادة بناء قيود تكلفة المبيعات';
+          btnCostJ.innerHTML = '<i class="fas fa-balance-scale ml-1"></i> قيود التكلفة';
         });
     });
   }
@@ -1202,7 +1223,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .catch(function () { alert('خطأ في الاتصال بالخادم'); })
         .finally(function () {
           btnRecost.disabled = false;
-          btnRecost.innerHTML = '<i class="fas fa-calculator ml-1"></i> إعادة حساب التكاليف (Stored Procedure)';
+          btnRecost.innerHTML = '<i class="fas fa-calculator ml-1"></i> إعادة حساب التكاليف';
         });
     });
   }
@@ -1361,7 +1382,7 @@ document.addEventListener('DOMContentLoaded', function () {
           .catch(function () { showDbResultModal('خطأ', 'خطأ في الاتصال بالخادم', false); })
           .finally(function () {
             btnCreateNewDb.disabled = false;
-            btnCreateNewDb.innerHTML = '<i class="fas fa-plus-circle ml-1"></i> إنشاء قاعدة جديدة';
+            btnCreateNewDb.innerHTML = '<i class="fas fa-plus-circle ml-1"></i> قاعدة جديدة';
           });
       });
     });
@@ -1660,7 +1681,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .finally(function () {
           btnRestore.disabled = false;
-          btnRestore.innerHTML = '<i class="fas fa-file-import ml-1"></i> استعادة نسخة احتياطية';
+          btnRestore.innerHTML = '<i class="fas fa-file-import ml-1"></i> استعادة نسخة';
           if (restoreUploadInput) restoreUploadInput.value = '';
         });
     });
@@ -1668,16 +1689,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ─── Periods / multi-DB ───
   // منع Enter في حقول المدد من إرسال فورم الإعدادات بالغلط
-  ['periodDbSelect', 'closeDbName', 'closeDbLabel', 'newDbName', 'newDbLabel'].forEach(function (id) {
+  var periodEnterTargets = {
+    periodDbSelect: null,
+    closeDbName: 'btnClosePeriod',
+    closeDbLabel: 'btnClosePeriod',
+    newDbName: 'btnCreatePeriodDb',
+    newDbLabel: 'btnCreatePeriodDb'
+  };
+  Object.keys(periodEnterTargets).forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
+        var target = periodEnterTargets[id] && document.getElementById(periodEnterTargets[id]);
+        if (target && !target.disabled) target.click();
       }
     });
   });
+  if (window.jQuery) {
+    window.jQuery('#periodCloseModal').on('shown.bs.modal', function () { window.jQuery('#closeDbName').trigger('focus'); });
+    window.jQuery('#periodCreateModal').on('shown.bs.modal', function () { window.jQuery('#newDbName').trigger('focus'); });
+  }
 
   function loadPeriods() {
     var sel = document.getElementById('periodDbSelect');
@@ -1847,7 +1881,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .finally(function () {
           btnGitPull.disabled = false;
-          btnGitPull.innerHTML = '<i class="fas fa-sync-alt ml-1"></i> سحب التحديثات (Git Pull)';
+          btnGitPull.innerHTML = '<i class="fas fa-sync-alt ml-1"></i> سحب التحديثات';
         });
     });
   }

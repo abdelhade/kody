@@ -79,15 +79,15 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
         <i class="fas fa-receipt"></i>
       </div>
       <div>
-        <h4 class="card-title text-dark font-weight-bold mb-0">مصمم قوالب الفواتير والإيصالات الديناميكي</h4>
+        <h4 class="card-title text-dark font-weight-bold mb-0">تصميم الفاتورة</h4>
       </div>
     </div>
     <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
       <button type="button" class="btn btn-outline-info btn-sm font-weight-bold" id="btnTestPrintReceipt">
-        <i class="fas fa-print ml-1"></i> تجربة طباعة المعاينة
+        <i class="fas fa-print ml-1"></i> تجربة طباعة
       </button>
       <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetReceiptDefaults">
-        <i class="fas fa-undo ml-1"></i> ارجع لآخر إعدادات
+        <i class="fas fa-undo ml-1"></i> تراجع
       </button>
     </div>
   </div>
@@ -99,26 +99,26 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
         <div class="d-flex flex-wrap align-items-center justify-content-between">
           <div class="d-flex align-items-center mb-2 mb-lg-0">
             <i class="fas fa-magic text-warning ml-2 font-weight-bold" style="font-size: 1.1rem;"></i>
-            <span class="font-weight-bold text-dark ml-3">قوالب طباعة جاهزة بضغطة زر:</span>
+            <span class="font-weight-bold text-dark ml-3">قوالب جاهزة</span>
           </div>
           <div class="btn-group btn-group-sm flex-wrap" role="group">
             <button type="button" class="btn btn-outline-dark active rd-preset-btn" data-preset="saved" id="rdPresetSaved">
               <i class="fas fa-history ml-1"></i> آخر الإعدادات
             </button>
             <button type="button" class="btn btn-outline-primary rd-preset-btn" data-preset="80mm">
-              <i class="fas fa-scroll ml-1"></i> ريسيت كاشير 80mm
+              <i class="fas fa-scroll ml-1"></i> 80mm
             </button>
             <button type="button" class="btn btn-outline-primary rd-preset-btn" data-preset="58mm">
-              <i class="fas fa-receipt ml-1"></i> طابعة حرارية 58mm
+              <i class="fas fa-receipt ml-1"></i> 58mm
             </button>
             <button type="button" class="btn btn-outline-primary rd-preset-btn" data-preset="a4">
-              <i class="fas fa-file-invoice ml-1"></i> فاتورة مبيعات A4
+              <i class="fas fa-file-invoice ml-1"></i> A4
             </button>
             <button type="button" class="btn btn-outline-primary rd-preset-btn" data-preset="restaurant">
-              <i class="fas fa-utensils ml-1"></i> مطاعم ودليفري
+              <i class="fas fa-utensils ml-1"></i> مطاعم
             </button>
             <button type="button" class="btn btn-outline-primary rd-preset-btn" data-preset="minimal">
-              <i class="fas fa-compress-alt ml-1"></i> إيصال مختصر سوبرماركت
+              <i class="fas fa-compress-alt ml-1"></i> مختصر
             </button>
           </div>
         </div>
@@ -133,7 +133,7 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
         <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
           <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
             <div>
-              <h6 class="mb-0 font-weight-bold text-dark"><i class="fas fa-toggle-on text-success ml-2"></i> تفعيل المحرك الديناميكي للطباعة</h6>
+              <h6 class="mb-0 font-weight-bold text-dark"><i class="fas fa-toggle-on text-success ml-2"></i> التصميم الديناميكي</h6>
             </div>
             <div class="custom-control custom-switch custom-switch-lg">
               <input type="checkbox" class="custom-control-input rd-live" id="rd_enabled" name="rd_enabled" value="1" <?= !empty($rd['enabled']) ? 'checked' : '' ?>>
@@ -158,7 +158,7 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
               </label>
               <label class="btn btn-outline-secondary flex-fill mb-1 <?= $rd_print_jobs === 'receipt' ? 'active' : '' ?>" id="rd_print_jobs_receipt_lbl" for="rd_print_jobs_receipt">
                 <input type="radio" class="rd-live d-none" name="rd_print_jobs" id="rd_print_jobs_receipt" value="receipt" <?= $rd_print_jobs === 'receipt' ? 'checked' : '' ?>>
-                الفاتورة فقط (بدون بون)
+                الفاتورة فقط
               </label>
               <label class="btn btn-outline-warning flex-fill mb-1 <?= $rd_print_jobs === 'prep' ? 'active' : '' ?>" id="rd_print_jobs_prep_lbl" for="rd_print_jobs_prep">
                 <input type="radio" class="rd-live d-none" name="rd_print_jobs" id="rd_print_jobs_prep" value="prep" <?= $rd_print_jobs === 'prep' ? 'checked' : '' ?>>
@@ -174,11 +174,11 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
             <div class="btn-group d-flex flex-wrap" role="group" aria-label="طريقة الطباعة">
               <label class="btn btn-outline-primary flex-fill mb-1 <?= empty($rd['direct_print']) ? 'active' : '' ?>" id="rd_direct_print_0_lbl" for="rd_direct_print_0">
                 <input type="radio" class="rd-live d-none" name="rd_direct_print" id="rd_direct_print_0" value="0" <?= empty($rd['direct_print']) ? 'checked' : '' ?>>
-                غير مباشرة — عرض ثم أمر طباعة
+                غير مباشرة
               </label>
               <label class="btn btn-outline-success flex-fill mb-1 <?= !empty($rd['direct_print']) ? 'active' : '' ?>" id="rd_direct_print_1_lbl" for="rd_direct_print_1">
                 <input type="radio" class="rd-live d-none" name="rd_direct_print" id="rd_direct_print_1" value="1" <?= !empty($rd['direct_print']) ? 'checked' : '' ?>>
-                مباشرة — عبر وكيل الطباعة بدون عرض
+                مباشرة
               </label>
             </div>
             <span id="rdDirectPrintStatus" class="font-weight-bold text-success d-block"></span>
@@ -186,13 +186,13 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-3 px-1">
-          <small class="text-muted font-weight-bold"><i class="fas fa-layer-group ml-1"></i> أقسام تخصيص الفاتورة:</small>
+          <small class="text-muted font-weight-bold"><i class="fas fa-layer-group ml-1"></i> الأقسام</small>
           <div class="btn-group btn-group-sm">
             <button type="button" class="btn btn-outline-primary btn-sm font-weight-bold" id="rdBtnExpandAll" style="font-size: 0.8rem;">
-              <i class="fas fa-angle-double-down ml-1"></i> فتح جميع الأقسام
+              <i class="fas fa-angle-double-down ml-1"></i> فتح الكل
             </button>
             <button type="button" class="btn btn-outline-secondary btn-sm" id="rdBtnCollapseAll" style="font-size: 0.8rem;">
-              <i class="fas fa-angle-double-up ml-1"></i> طي جميع الأقسام
+              <i class="fas fa-angle-double-up ml-1"></i> طي الكل
             </button>
           </div>
         </div>
@@ -737,7 +737,7 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
             <div class="card-header bg-transparent border-bottom border-secondary py-2 d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
               <div class="d-flex align-items-center" style="gap: 8px;">
                 <span class="small font-weight-bold text-light">
-                  <i class="fas fa-eye ml-1 text-warning"></i> معاينة حية فورية
+                  <i class="fas fa-eye ml-1 text-warning"></i> معاينة
                 </span>
                 <span class="badge badge-primary" id="rdPreviewWidthBadge">80mm</span>
               </div>
