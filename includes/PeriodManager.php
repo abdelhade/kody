@@ -360,9 +360,10 @@ class PeriodManager
 
     // ─── Restore backup ──────────────────────────────────────────
 
-    public function restoreBackup(string $dbName, string $filePath, string $label = ''): array
+    public function restoreBackup(string $dbName, string $filePath, string $label = '', ?string $progressJob = null): array
     {
         require_once __DIR__ . '/MigrationRunner.php';
+        require_once __DIR__ . '/mysqldump_backup.php';
 
         $dbName = $this->sanitizeDbName($dbName);
         if (!file_exists($filePath)) {
@@ -373,68 +374,228 @@ class PeriodManager
         }
 
         $this->allowLongRun();
+        $started = microtime(true);
+        $fileSize = (int) @filesize($filePath);
+        $fileMb = $fileSize / 1048576;
+
+        // خطوات الاستعادة الكبيرة بأوقاتها
+        $outer = [];
+        $curStep = null;
+        $curStepStart = 0.0;
+        $endStep = static function (string $note = '') use (&$outer, &$curStep, &$curStepStart): void {
+            if ($curStep === null) {
+                return;
+            }
+            $outer[] = [
+                'label' => $curStep,
+                'seconds' => round(microtime(true) - $curStepStart, 2),
+                'note' => $note,
+            ];
+            $curStep = null;
+        };
+        $beginStep = static function (string $label) use (&$curStep, &$curStepStart, $endStep): void {
+            $endStep();
+            $curStep = $label;
+            $curStepStart = microtime(true);
+        };
+
+        $progress = static function (array $p) use ($progressJob, &$outer, &$curStep, &$curStepStart): void {
+            if ($progressJob === null || $progressJob === '') {
+                return;
+            }
+            $p['outer_steps'] = $outer;
+            $p['outer_current'] = $curStep;
+            $p['outer_current_seconds'] = $curStep !== null ? round(microtime(true) - $curStepStart, 2) : 0;
+            kody_restore_progress_write($progressJob, $p);
+        };
+
+        $fail = static function (string $msg, ?array $cliSteps = null) use (&$outer, $endStep, $progress, $dbName, $fileSize, $started): array {
+            $endStep('فشل');
+            $timing = kody_restore_format_timing($outer, $cliSteps, microtime(true) - $started);
+            kody_log_backup_event('restore_failed', ['db' => $dbName, 'bytes' => $fileSize, 'outer' => $outer, 'cli' => $cliSteps, 'error' => $msg]);
+            $full = $msg . "\n\n" . $timing;
+            $progress(['phase' => 'error', 'phase_label' => 'فشل الاستعادة', 'percent' => 0, 'done' => true, 'success' => false, 'message' => $full]);
+            return ['success' => false, 'message' => $full, 'outer_steps' => $outer, 'import_steps' => $cliSteps];
+        };
+
+        $beginStep('حذف وإنشاء القاعدة الهدف');
+        $progress([
+            'phase' => 'prepare',
+            'phase_label' => 'تجهيز القاعدة الهدف',
+            'percent' => 2,
+            'bytes_done' => 0,
+            'bytes_left' => $fileSize,
+            'done' => false,
+        ]);
 
         $admin = $this->adminConnection();
-        $sqlCreate = "CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci";
+
+        if (!$admin->query("DROP DATABASE IF EXISTS `$dbName`")) {
+            return $fail("فشل حذف القاعدة `$dbName` قبل الاستعادة: " . $admin->error);
+        }
+        $sqlCreate = "CREATE DATABASE `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci";
         if (!$admin->query($sqlCreate)) {
-            return [
-                'success' => false,
-                'message' => "فشل إنشاء/الوصول لقاعدة `$dbName`: " . $admin->error,
-            ];
+            return $fail("فشل إنشاء قاعدة `$dbName`: " . $admin->error);
         }
 
         $admin->select_db($dbName);
         $this->registerDatabase($dbName, $label, null, true);
 
-        $admin->query('SET FOREIGN_KEY_CHECKS = 0');
+        $skipped = 0;
+        $groups = [];
+        $importMethod = 'php';
+        $beginStep('تسريع إعدادات السيرفر مؤقتاً');
+        $tuned = kody_restore_tune_server($admin);
+        $tuneNote = [];
+        foreach ($tuned['applied'] as $var => $val) {
+            $tuneNote[] = $var === 'innodb_buffer_pool_size'
+                ? 'buffer pool ' . kody_format_bytes((int) $tuned['original'][$var]) . ' ← ' . kody_format_bytes($val)
+                : $var . '=' . $val;
+        }
+        $endStep($tuneNote ? implode('، ', $tuneNote) : ($tuned['notes'] ? 'تعذر: ' . implode('، ', $tuned['notes']) : 'الإعدادات كافية'));
 
-        // 1) استيراد النسخة الاحتياطية مع تجاهل تعارضات الدامب القديم
-        $import = $this->executeSqlFile($admin, $filePath, true);
-        $skipped = (int) ($import['skipped'] ?? 0);
-        $message = "تم استعادة النسخة إلى `$dbName` بنجاح" . ($skipped > 0 ? " (تم تجاهل {$skipped} استعلام فاشل)" : '');
+        $beginStep('استيراد الملف عبر mysql');
+        try {
+            $cli = kody_mysql_cli_import($dbName, $filePath, static function (array $p) use ($progress): void {
+                $p['done'] = false;
+                $progress($p);
+            });
+        } finally {
+            kody_restore_untune_server($admin, $tuned);
+        }
+        $cliSeconds = (float) ($cli['seconds'] ?? 0);
+        $cliSteps = $cli['steps'] ?? null;
 
-        // أخطاء MySQL إن وُجدت
-        $groups = $import['error_groups'] ?? [];
-        if ($skipped > 0 && $groups !== []) {
-            $message .= "\n\nأخطاء MySQL:";
-            foreach (array_slice($groups, 0, 15) as $i => $g) {
-                $n = $i + 1;
-                $message .= "\n{$n}) [{$g['errno']}] {$g['error']} (×{$g['count']})\n   مثال SQL: {$g['sample_sql']}...";
+        if (!empty($cli['success'])) {
+            $endStep(number_format($fileMb, 2) . ' MB');
+            $importMethod = 'mysql_cli';
+            $message = sprintf(
+                'تم استعادة النسخة إلى `%s` عبر mysql (%.2f MB خلال %.2f ث)',
+                $dbName,
+                $fileMb,
+                $cliSeconds
+            );
+            if (!empty($cli['warnings'])) {
+                $message .= "\n\n⚠ أخطاء من mysql أثناء الاستيراد (اتكمّل بعدها):\n" . mb_substr((string) $cli['warnings'], 0, 2000);
             }
-            if (count($groups) > 15) {
-                $message .= "\n... وأنواع أخطاء أخرى (" . (count($groups) - 15) . ")";
+        } elseif ($fileSize > 2 * 1024 * 1024) {
+            return $fail(
+                "فشل الاستيراد السريع (mysql) للملف الكبير (" . number_format($fileMb, 2) . " MB).\n"
+                . ($cli['message'] ?? 'بدون تفاصيل'),
+                $cliSteps
+            );
+        } else {
+            $endStep('فشل: ' . mb_substr((string) ($cli['message'] ?? ''), 0, 120));
+            $beginStep('استيراد بديل عبر PHP');
+            $admin->query('SET FOREIGN_KEY_CHECKS = 0');
+            $import = $this->executeSqlFile($admin, $filePath, true);
+            if (empty($import['success']) && isset($import['message']) && !isset($import['skipped'])) {
+                $admin->query('SET FOREIGN_KEY_CHECKS = 1');
+                return $fail(
+                    'فشل الاستيراد'
+                    . (!empty($cli['message']) ? ("\nCLI: " . $cli['message']) : '')
+                    . "\nPHP: " . $import['message'],
+                    $cliSteps
+                );
             }
+            $skipped = (int) ($import['skipped'] ?? 0);
+            $groups = $import['error_groups'] ?? [];
+            $endStep($skipped > 0 ? "تجاهل {$skipped} استعلام" : '');
+            $message = "تم استعادة النسخة إلى `$dbName` بنجاح"
+                . ($skipped > 0 ? " (تم تجاهل {$skipped} استعلام فاشل)" : '');
         }
 
-        // 2) مقارنة بالهيكل الأساسي وإضافة الجداول الناقصة إن وجدت
-        $schemaFile = $this->resolveSchemaFile();
-        $ensure = $this->ensureMissingTablesFromSchema($admin, $schemaFile);
-        $addedTables = $ensure['added'] ?? [];
-        if (!empty($addedTables)) {
-            $message .= "\n\n" . $ensure['message'] . ': ' . implode(', ', $addedTables);
+        $beginStep('فحص الهيكل الأساسي');
+        $progress([
+            'phase' => 'finalize',
+            'phase_label' => 'فحص الهيكل الأساسي',
+            'percent' => 95,
+            'bytes_done' => $fileSize,
+            'bytes_left' => 0,
+            'done' => false,
+        ]);
+
+        $addedTables = [];
+        if ($importMethod !== 'mysql_cli' || $fileSize <= 5 * 1024 * 1024) {
+            $schemaFile = $this->resolveSchemaFile();
+            $ensure = $this->ensureMissingTablesFromSchema($admin, $schemaFile);
+            $addedTables = $ensure['added'] ?? [];
+            if (!empty($addedTables)) {
+                $message .= "\n\n" . $ensure['message'] . ': ' . implode(', ', $addedTables);
+                $endStep('أضيف ' . count($addedTables) . ' جدول');
+            } else {
+                $message .= "\nالهيكل الأساسي مكتمل.";
+                $endStep('مكتمل');
+            }
         } else {
-            $message .= "\nالهيكل الأساسي مكتمل.";
+            $message .= "\nتم تخطي فحص الهيكل (نسخة كبيرة عبر mysql).";
+            $endStep('تم التخطي');
         }
 
         $admin->query('SET FOREIGN_KEY_CHECKS = 1');
 
-        // 3) تطبيق التحديثات المعلقة
+        $beginStep('التحديثات (migrations)');
+        $progress([
+            'phase' => 'finalize',
+            'phase_label' => 'مزامنة التحديثات',
+            'percent' => 97,
+            'bytes_done' => $fileSize,
+            'bytes_left' => 0,
+            'done' => false,
+        ]);
         $runner = new MigrationRunner($admin);
-        $mig = $runner->runPending();
+        if ($importMethod === 'mysql_cli' && $fileSize > 5 * 1024 * 1024 && count($runner->appliedVersions()) === 0) {
+            $runner->markAllApplied();
+            $mig = [
+                'success' => true,
+                'message' => 'تمت مزامنة سجل التحديثات مع النسخة المستعادة (بدون إعادة تنفيذ)',
+                'results' => [],
+            ];
+            $message .= "\n" . $mig['message'];
+            $endStep('مزامنة بدون تنفيذ');
+        } else {
+            $mig = $runner->runPending();
+            $endStep('تم تنفيذ ' . count($mig['results'] ?? []) . ' تحديث');
+        }
+
+        $beginStep('تسجيل بيانات المدة');
         $this->ensurePeriodMeta($admin, $dbName, $label ?: $dbName, null);
+        $endStep();
 
         $suffix = $this->formatMigrationSuffix($mig);
+        $totalSeconds = round(microtime(true) - $started, 3);
+        $timing = kody_restore_format_timing($outer, $cliSteps, $totalSeconds);
+        kody_log_backup_event('restore_ok', ['db' => $dbName, 'bytes' => $fileSize, 'seconds' => $totalSeconds, 'outer' => $outer, 'cli' => $cliSteps]);
 
-        return [
+        $result = [
             'success' => true,
-            'message' => $message . $suffix,
+            'message' => $message . $suffix . "\n\n" . $timing,
             'database' => $dbName,
             'skipped' => $skipped,
             'error_groups' => $groups,
             'added_tables' => $addedTables,
             'migrations' => $mig,
             'status' => $runner->status(),
+            'import_method' => $importMethod,
+            'seconds' => $totalSeconds,
+            'cli_seconds' => $cliSeconds,
+            'outer_steps' => $outer,
+            'import_steps' => $cliSteps,
         ];
+
+        $progress([
+            'phase' => 'done',
+            'phase_label' => 'اكتملت الاستعادة',
+            'percent' => 100,
+            'bytes_done' => $fileSize,
+            'bytes_left' => 0,
+            'done' => true,
+            'success' => true,
+            'message' => $result['message'],
+            'sections' => $cliSteps['sections'] ?? [],
+        ]);
+
+        return $result;
     }
 
     // ─── Close period ───────────────────────────────────────────
@@ -821,6 +982,8 @@ class PeriodManager
     /** إنشاء/استعادة القاعدة على HDD بطيء ممكن يعدّي max_execution_time (120ث في XAMPP) */
     private function allowLongRun(): void
     {
+        @ini_set('max_execution_time', '0');
+        @ini_set('max_input_time', '0');
         @set_time_limit(0);
         @ignore_user_abort(true);
     }

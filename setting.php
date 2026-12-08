@@ -662,6 +662,12 @@ endif;
                              placeholder="<?= htmlspecialchars(__DIR__ . DIRECTORY_SEPARATOR . 'BACKUP', ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div id="db-migration-status" class="alert alert-secondary mb-3">جاري تحميل حالة التحديثات...</div>
+                    <div id="php-limits-status" class="alert alert-secondary mb-3">جاري قراءة حدود PHP...</div>
+                    <div class="d-flex flex-wrap gap-2 mb-3" style="gap:10px;">
+                      <button type="button" class="btn btn-outline-dark" id="btnApplyPhpLimits">
+                        <i class="fas fa-sliders-h ml-1"></i> تطبيق حدود PHP للنسخ الكبيرة
+                      </button>
+                    </div>
                     <div class="d-flex flex-wrap gap-2" style="gap:10px;">
                       <button type="button" class="btn btn-success" id="btnRunMigrations">
                         <i class="fas fa-sync-alt ml-1"></i> تحديث قاعدة البيانات
@@ -809,6 +815,87 @@ endif;
         <button type="button" class="btn btn-primary" id="dbNameModalConfirm">
           <i class="fas fa-check ml-1"></i> <span id="dbNameModalConfirmText">تأكيد</span>
         </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال استعادة نسخة احتياطية -->
+<div class="modal fade" id="dbRestoreModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header bg-warning py-3" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0 text-dark">
+          <i class="fas fa-file-import ml-2"></i> استعادة نسخة احتياطية
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="إغلاق">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="dbRestoreNameInput">اسم القاعدة الهدف</label>
+          <input type="text" class="form-control" id="dbRestoreNameInput" dir="ltr"
+                 maxlength="64" autocomplete="off" placeholder="مثال: kody2"
+                 pattern="[A-Za-z0-9_]{2,64}">
+        </div>
+        <div class="form-group">
+          <label for="dbRestoreServerFile">ملف من مجلد النسخ على السيرفر</label>
+          <select class="form-control" id="dbRestoreServerFile">
+            <option value="">جاري التحميل...</option>
+          </select>
+          <small class="text-muted d-block mt-1" id="dbRestoreDirHint"></small>
+        </div>
+        <div class="form-group mb-2">
+          <label for="dbRestoreUploadInput">أو ارفع ملف من الجهاز (حد PHP غالباً 40MB)</label>
+          <input type="file" class="form-control-file" id="dbRestoreUploadInput" accept=".sql,application/sql,text/plain">
+        </div>
+        <div id="dbRestoreError" class="alert alert-danger py-2 mb-0" style="display:none;"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">إلغاء</button>
+        <button type="button" class="btn btn-warning" id="dbRestoreConfirm">
+          <i class="fas fa-check ml-1"></i> بدء الاستعادة
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال تقدّم الاستعادة -->
+<div class="modal fade" id="dbRestoreProgressModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header bg-info text-white py-3" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0"><i class="fas fa-spinner fa-spin ml-2"></i> جاري الاستعادة</h5>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex justify-content-between mb-2">
+          <strong id="dbRestoreProgressPhase">تجهيز...</strong>
+          <strong id="dbRestoreProgressPct">0%</strong>
+        </div>
+        <div class="progress mb-3" style="height: 22px; border-radius: 8px;">
+          <div id="dbRestoreProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info"
+               role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+        </div>
+        <div class="d-flex justify-content-between text-muted small">
+          <span id="dbRestoreProgressDone">تم: 0 MB</span>
+          <span id="dbRestoreProgressLeft">متبقي: —</span>
+        </div>
+        <div class="text-muted small mt-2" id="dbRestoreProgressMeta"></div>
+        <div class="alert alert-light border mt-3 mb-2 py-2 small" id="dbRestoreCurrentStep" style="display:none;"></div>
+        <div class="row small">
+          <div class="col-md-6">
+            <div class="font-weight-bold mb-1">الخطوات</div>
+            <ul class="list-unstyled mb-2" id="dbRestoreOuterSteps"></ul>
+            <div class="font-weight-bold mb-1">أقسام الاستيراد</div>
+            <ul class="list-unstyled mb-0" id="dbRestoreSections"></ul>
+          </div>
+          <div class="col-md-6">
+            <div class="font-weight-bold mb-1">آخر الجداول</div>
+            <ul class="list-unstyled mb-0" id="dbRestoreRecentSteps"></ul>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1019,6 +1106,69 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  function renderPhpLimitsStatus(data) {
+    var box = document.getElementById('php-limits-status');
+    if (!box) return;
+    if (!data || !data.success) {
+      box.className = 'alert alert-warning mb-3';
+      box.textContent = 'تعذر قراءة حدود PHP';
+      return;
+    }
+    var cur = data.current || {};
+    var rec = data.recommended || {};
+    var adequate = data.adequate || {};
+    var lines = [
+      'الرفع: ' + (cur.upload_max_filesize || '?') + ' (موصى ' + (rec.upload_max_filesize || '') + ')',
+      'POST: ' + (cur.post_max_size || '?') + ' (موصى ' + (rec.post_max_size || '') + ')',
+      'الوقت: ' + (cur.max_execution_time || '?') + ' (موصى ' + (rec.max_execution_time || '0') + ')',
+      'الذاكرة: ' + (cur.memory_limit || '?') + ' (موصى ' + (rec.memory_limit || '') + ')'
+    ];
+    if (adequate.ok) {
+      box.className = 'alert alert-success mb-3';
+      box.innerHTML = '<strong>حدود PHP مناسبة للنسخ الكبيرة</strong><br>' + lines.join(' | ');
+    } else {
+      box.className = 'alert alert-warning mb-3';
+      box.innerHTML = '<strong>حدود PHP تحتاج تعديل</strong><br>' + lines.join(' | ')
+        + '<br><small>' + ((adequate.issues || []).join(' — ') || '') + '</small>';
+    }
+  }
+
+  function loadPhpLimitsStatus() {
+    fetch('ajax/db_setup.php?action=php_limits_status', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(renderPhpLimitsStatus)
+      .catch(function () { renderPhpLimitsStatus(null); });
+  }
+
+  var btnPhpLimits = document.getElementById('btnApplyPhpLimits');
+  if (btnPhpLimits) {
+    loadPhpLimitsStatus();
+    btnPhpLimits.addEventListener('click', function () {
+      if (!confirm('تطبيق حدود PHP الموصى بها على .htaccess و .user.ini و php.ini (إن أمكن)؟\nقد تحتاج إعادة تشغيل Apache.')) return;
+      btnPhpLimits.disabled = true;
+      btnPhpLimits.innerHTML = '<i class="fas fa-spinner fa-spin ml-1"></i> جاري التطبيق...';
+      var fd = new FormData();
+      fd.append('action', 'php_limits_apply');
+      fetch('ajax/db_setup.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          showDbResultModal(
+            data.success ? 'تم تطبيق حدود PHP' : 'تعذر التطبيق بالكامل',
+            data.message || '',
+            !!data.success
+          );
+          loadPhpLimitsStatus();
+        })
+        .catch(function () {
+          showDbResultModal('خطأ', 'تعذر الاتصال لتطبيق حدود PHP', false);
+        })
+        .finally(function () {
+          btnPhpLimits.disabled = false;
+          btnPhpLimits.innerHTML = '<i class="fas fa-sliders-h ml-1"></i> تطبيق حدود PHP للنسخ الكبيرة';
+        });
+    });
+  }
+
   var btnCostJ = document.getElementById('btnRebuildCostJournals');
   if (btnCostJ) {
     btnCostJ.addEventListener('click', function () {
@@ -1217,46 +1367,278 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  function parseJsonResponse(r) {
+    return r.text().then(function (text) {
+      var data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (e) {
+        var snippet = (text || '').replace(/\s+/g, ' ').slice(0, 300);
+        throw new Error('رد غير متوقع من السيرفر (HTTP ' + r.status + ')'
+          + (snippet ? (': ' + snippet) : ''));
+      }
+      if (!r.ok && (!data || data.message === undefined)) {
+        throw new Error('HTTP ' + r.status);
+      }
+      return data || { success: false, message: 'رد فارغ من السيرفر' };
+    });
+  }
+
+  function loadServerBackupFiles() {
+    var sel = document.getElementById('dbRestoreServerFile');
+    var hint = document.getElementById('dbRestoreDirHint');
+    if (!sel) return Promise.resolve();
+    sel.innerHTML = '<option value="">جاري التحميل...</option>';
+    return fetch('ajax/db_setup.php?action=list_backups', { credentials: 'same-origin' })
+      .then(parseJsonResponse)
+      .then(function (data) {
+        sel.innerHTML = '';
+        if (!data.success) {
+          sel.innerHTML = '<option value="">تعذر التحميل</option>';
+          if (hint) hint.textContent = data.message || '';
+          return;
+        }
+        var files = data.files || [];
+        if (!files.length) {
+          sel.innerHTML = '<option value="">لا توجد ملفات .sql في مجلد النسخ</option>';
+        } else {
+          sel.appendChild(new Option('— اختر ملف —', ''));
+          files.forEach(function (f) {
+            sel.appendChild(new Option(
+              f.name + ' (' + f.size_human + ' — ' + f.mtime_label + ')',
+              f.name
+            ));
+          });
+        }
+        if (hint) {
+          hint.textContent = 'المجلد: ' + (data.directory || '')
+            + ' | حد الرفع: ' + (data.upload_max_filesize || '?')
+            + ' / post: ' + (data.post_max_size || '?');
+        }
+      })
+      .catch(function (err) {
+        sel.innerHTML = '<option value="">تعذر التحميل</option>';
+        if (hint) hint.textContent = err.message || 'تعذر الاتصال';
+      });
+  }
+
   var btnRestore = document.getElementById('btnRestoreBackup');
-  var backupInput = document.getElementById('backupFileInput');
-  var pendingRestoreDbName = '';
-  if (btnRestore && backupInput) {
+  var restoreModal = document.getElementById('dbRestoreModal');
+  var restoreNameInput = document.getElementById('dbRestoreNameInput');
+  var restoreServerFile = document.getElementById('dbRestoreServerFile');
+  var restoreUploadInput = document.getElementById('dbRestoreUploadInput');
+  var restoreError = document.getElementById('dbRestoreError');
+  var restoreConfirm = document.getElementById('dbRestoreConfirm');
+
+  if (btnRestore && restoreModal && window.jQuery) {
     btnRestore.addEventListener('click', function () {
-      askDbNameModal({
-        title: 'استعادة النسخة باسم قاعدة',
-        defaultName: 'kody2',
-        confirmText: 'اختيار الملف'
-      }, function (dbName) {
-        pendingRestoreDbName = dbName;
-        backupInput.value = '';
-        backupInput.click();
+      if (restoreNameInput) restoreNameInput.value = 'kody2';
+      if (restoreUploadInput) restoreUploadInput.value = '';
+      if (restoreError) {
+        restoreError.style.display = 'none';
+        restoreError.textContent = '';
+      }
+      loadServerBackupFiles();
+      window.jQuery(restoreModal).modal('show');
+      window.jQuery(restoreModal).one('shown.bs.modal', function () {
+        if (restoreNameInput) {
+          restoreNameInput.focus();
+          restoreNameInput.select();
+        }
       });
     });
-    backupInput.addEventListener('change', function () {
-      var file = backupInput.files && backupInput.files[0];
-      var dbName = pendingRestoreDbName;
-      pendingRestoreDbName = '';
-      if (!file) return;
-      var nameErr = validateDbName(dbName);
-      if (nameErr) {
-        showDbResultModal('اسم غير صالح', nameErr, false);
-        backupInput.value = '';
-        return;
+  }
+
+  function formatRestoreBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1073741824) return (n / 1048576).toFixed(2) + ' MB';
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+
+  function updateRestoreProgressUi(p) {
+    p = p || {};
+    var pct = Math.max(0, Math.min(100, parseInt(p.percent, 10) || 0));
+    var phaseEl = document.getElementById('dbRestoreProgressPhase');
+    var pctEl = document.getElementById('dbRestoreProgressPct');
+    var bar = document.getElementById('dbRestoreProgressBar');
+    var doneEl = document.getElementById('dbRestoreProgressDone');
+    var leftEl = document.getElementById('dbRestoreProgressLeft');
+    var metaEl = document.getElementById('dbRestoreProgressMeta');
+    if (phaseEl) phaseEl.textContent = p.phase_label || p.phase || 'جاري العمل...';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (bar) {
+      bar.style.width = pct + '%';
+      bar.textContent = pct + '%';
+      bar.setAttribute('aria-valuenow', String(pct));
+    }
+    if (doneEl) doneEl.textContent = 'تم: ' + formatRestoreBytes(p.bytes_done || 0);
+    if (leftEl) leftEl.textContent = 'متبقي: ' + formatRestoreBytes(p.bytes_left || 0);
+    if (metaEl) {
+      var parts = [];
+      if (p.elapsed != null) parts.push('الوقت: ' + p.elapsed + ' ث');
+      if (p.total_bytes) parts.push('حجم الملف: ' + formatRestoreBytes(p.total_bytes));
+      metaEl.textContent = parts.join(' | ');
+    }
+    renderRestoreSteps(p);
+  }
+
+  function restoreStepItem(label, seconds, extra, slow) {
+    var li = document.createElement('li');
+    li.className = 'd-flex justify-content-between border-bottom py-1' + (slow ? ' text-danger font-weight-bold' : '');
+    var a = document.createElement('span');
+    a.textContent = label + (extra ? ' — ' + extra : '');
+    var b = document.createElement('span');
+    b.className = 'text-nowrap mr-2';
+    b.textContent = Number(seconds || 0).toFixed(2) + ' ث';
+    li.appendChild(a);
+    li.appendChild(b);
+    return li;
+  }
+
+  function fillRestoreList(id, items) {
+    var ul = document.getElementById(id);
+    if (!ul) return;
+    ul.innerHTML = '';
+    items.forEach(function (li) { ul.appendChild(li); });
+  }
+
+  function renderRestoreSteps(p) {
+    var cur = document.getElementById('dbRestoreCurrentStep');
+    if (cur) {
+      var txt = '';
+      if (p.outer_current) {
+        txt = 'الخطوة الحالية: ' + p.outer_current + ' (' + Number(p.outer_current_seconds || 0).toFixed(1) + ' ث)';
       }
-      if (!confirm('استعادة الملف:\n' + file.name + '\n\nإلى قاعدة البيانات:\n' + dbName + '\n\nسيتم حقن البيانات وتكملة الجداول الناقصة.')) {
-        backupInput.value = '';
-        return;
+      if (p.current_step) {
+        txt += (txt ? '\n' : '') + 'ينفّذ الآن: ' + p.current_step + ' — ' + (p.current_section || '')
+          + ' (' + Number(p.current_seconds || 0).toFixed(1) + ' ث)';
       }
-      btnRestore.disabled = true;
-      btnRestore.innerHTML = '<i class="fas fa-spinner fa-spin ml-1"></i> جاري الاستعادة...';
-      var fd = new FormData();
-      fd.append('action', 'restore');
-      fd.append('db_name', dbName);
-      fd.append('backup_file', file);
-      fetch('ajax/db_setup.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+      cur.style.display = txt ? 'block' : 'none';
+      cur.style.whiteSpace = 'pre-line';
+      cur.textContent = txt;
+    }
+    if (Array.isArray(p.outer_steps)) {
+      fillRestoreList('dbRestoreOuterSteps', p.outer_steps.map(function (s) {
+        return restoreStepItem(s.label, s.seconds, s.note, s.seconds >= 5);
+      }));
+    }
+    if (Array.isArray(p.sections)) {
+      fillRestoreList('dbRestoreSections', p.sections.map(function (s) {
+        return restoreStepItem(s.label, s.seconds, s.bytes ? formatRestoreBytes(s.bytes) : '', s.seconds >= 5);
+      }));
+    }
+    if (Array.isArray(p.steps_recent)) {
+      fillRestoreList('dbRestoreRecentSteps', p.steps_recent.slice().reverse().map(function (s) {
+        return restoreStepItem(s.label, s.seconds, s.bytes ? formatRestoreBytes(s.bytes) : '', s.seconds >= 3);
+      }));
+    }
+  }
+
+  function startRestoreProgressPolling(jobId) {
+    var timer = null;
+    var stopped = false;
+    function tick() {
+      if (stopped) return;
+      fetch('ajax/db_setup.php?action=restore_progress&job=' + encodeURIComponent(jobId), {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      })
         .then(function (r) { return r.json(); })
         .then(function (data) {
+          if (stopped) return;
+          updateRestoreProgressUi(data);
+          if (data && data.done) {
+            stopped = true;
+            if (timer) clearInterval(timer);
+          }
+        })
+        .catch(function () {});
+    }
+    tick();
+    timer = setInterval(tick, 500);
+    return function stop() {
+      stopped = true;
+      if (timer) clearInterval(timer);
+    };
+  }
+
+  if (restoreConfirm) {
+    restoreConfirm.addEventListener('click', function () {
+      var dbName = ((restoreNameInput && restoreNameInput.value) || '').trim();
+      var serverFile = ((restoreServerFile && restoreServerFile.value) || '').trim();
+      var uploadFile = restoreUploadInput && restoreUploadInput.files && restoreUploadInput.files[0]
+        ? restoreUploadInput.files[0]
+        : null;
+
+      var nameErr = validateDbName(dbName);
+      if (nameErr) {
+        if (restoreError) {
+          restoreError.textContent = nameErr;
+          restoreError.style.display = 'block';
+        }
+        return;
+      }
+      if (!serverFile && !uploadFile) {
+        if (restoreError) {
+          restoreError.textContent = 'اختر ملف من السيرفر أو ارفع ملف .sql';
+          restoreError.style.display = 'block';
+        }
+        return;
+      }
+
+      var sourceLabel = serverFile || (uploadFile ? uploadFile.name : '');
+      if (!confirm('استعادة الملف:\n' + sourceLabel + '\n\nإلى قاعدة البيانات:\n' + dbName + '\n\nتحذير: سيتم حذف القاعدة الهدف إن وُجدت وإعادة إنشائها من النسخة.')) {
+        return;
+      }
+
+      if (window.jQuery) window.jQuery(restoreModal).modal('hide');
+      btnRestore.disabled = true;
+      btnRestore.innerHTML = '<i class="fas fa-spinner fa-spin ml-1"></i> جاري الاستعادة...';
+
+      var jobId = 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      updateRestoreProgressUi({
+        phase_label: 'بدء الاستعادة...',
+        percent: 1,
+        bytes_done: 0,
+        bytes_left: uploadFile ? uploadFile.size : 0,
+        outer_steps: [],
+        sections: [],
+        steps_recent: []
+      });
+      if (window.jQuery) window.jQuery('#dbRestoreProgressModal').modal('show');
+      var stopPoll = startRestoreProgressPolling(jobId);
+
+      var req;
+      if (serverFile) {
+        var fdLocal = new FormData();
+        fdLocal.append('action', 'restore_local');
+        fdLocal.append('db_name', dbName);
+        fdLocal.append('backup_name', serverFile);
+        fdLocal.append('progress_job', jobId);
+        req = fetch('ajax/db_setup.php', { method: 'POST', body: fdLocal, credentials: 'same-origin' });
+      } else {
+        var fdUp = new FormData();
+        fdUp.append('action', 'restore');
+        fdUp.append('db_name', dbName);
+        fdUp.append('backup_file', uploadFile);
+        fdUp.append('progress_job', jobId);
+        req = fetch('ajax/db_setup.php', { method: 'POST', body: fdUp, credentials: 'same-origin' });
+      }
+
+      req.then(parseJsonResponse)
+        .then(function (data) {
           console.log('restore result', data);
+          stopPoll();
+          updateRestoreProgressUi({
+            phase_label: data.success ? 'اكتملت الاستعادة' : 'فشلت الاستعادة',
+            percent: data.success ? 100 : 0,
+            bytes_done: 0,
+            bytes_left: 0,
+            done: true
+          });
+          if (window.jQuery) window.jQuery('#dbRestoreProgressModal').modal('hide');
           var msg = data.message || (data.success ? 'تم الاستعادة' : 'فشلت الاستعادة');
           if (data.error_groups && data.error_groups.length) {
             console.table(data.error_groups);
@@ -1271,11 +1653,15 @@ document.addEventListener('DOMContentLoaded', function () {
             if (typeof loadPeriods === 'function') loadPeriods();
           }
         })
-        .catch(function () { showDbResultModal('خطأ', 'خطأ في رفع أو استعادة الملف', false); })
+        .catch(function (err) {
+          stopPoll();
+          if (window.jQuery) window.jQuery('#dbRestoreProgressModal').modal('hide');
+          showDbResultModal('خطأ', err.message || 'خطأ في رفع أو استعادة الملف', false);
+        })
         .finally(function () {
           btnRestore.disabled = false;
           btnRestore.innerHTML = '<i class="fas fa-file-import ml-1"></i> استعادة نسخة احتياطية';
-          backupInput.value = '';
+          if (restoreUploadInput) restoreUploadInput.value = '';
         });
     });
   }

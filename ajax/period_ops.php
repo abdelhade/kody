@@ -16,6 +16,9 @@ require_once __DIR__ . '/../includes/PeriodManager.php';
 
 $action = $_POST['action'] ?? $_GET['action'] ?? 'list';
 
+@set_time_limit(0);
+@ini_set('max_execution_time', '0');
+
 try {
     $pm = new PeriodManager($conn, $dbhost, $dbuser, $dbpass, $dbname);
 
@@ -25,11 +28,17 @@ try {
     }
 
     if ($action === 'switch') {
+        // التبديل لازم يكتب في السيشن — متقفلهاش قبله
         $name = trim((string) ($_POST['db_name'] ?? ''));
         $makeGlobal = !empty($_POST['make_global'])
             && in_array((string) $_POST['make_global'], ['1', 'true', 'yes'], true);
         echo json_encode($pm->switchTo($name, $makeGlobal));
         exit;
+    }
+
+    // create/close: سيّب قفل السيشن قبل الشغل الطويل (التفعيل بيتم عبر registry الحالي)
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
     }
 
     if ($action === 'create') {
