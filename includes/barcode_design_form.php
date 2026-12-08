@@ -14,7 +14,6 @@ $bdPriceSources = [
     <h3 class="card-title text-dark font-weight-bold mb-0"><i class="fas fa-barcode ml-2"></i> تصميم ملصق الباركود</h3>
   </div>
   <div class="card-body">
-    <p class="text-muted small mb-3">يُحفظ التصميم كاملًا كـ JSON داخل الإعدادات، وتستخدمه طباعة الباركود مباشرة.</p>
     <div class="row">
       <div class="col-xl-8">
         <h5 class="text-muted mb-3">معلومات الشركة</h5>
@@ -101,7 +100,6 @@ $bdPriceSources = [
         </div>
 
         <h5 class="text-muted mb-2">العناصر</h5>
-        <p class="small text-muted">اضبط إظهار كل عنصر وموضعه وحجمه داخل منطقة المحتوى (مم من داخل الهوامش).</p>
         <div class="table-responsive mb-4">
           <table class="table table-sm table-bordered mb-0">
             <thead class="thead-light">
@@ -166,13 +164,11 @@ $bdPriceSources = [
               <label for="bd_unit_barcode_add">الرقم الثابت</label>
               <input type="text" class="form-control" id="bd_unit_barcode_add" name="bd_unit_barcode_add" maxlength="10" inputmode="numeric"
                      value="<?= htmlspecialchars((string) ($bd['unit_barcode_add'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="مثال: 1000000">
-              <small class="form-text text-muted">باركود الوحدة الثانية = باركود الوحدة الأولى + هذا الرقم. مثال: 10025 + 1000000 = 1010025.</small>
             </div>
           </div>
         </div>
 
         <h5 class="text-muted mb-2">تركيب الشفرة</h5>
-        <p class="small text-muted mb-3">يُطبَّق على الشفرة فقط. الباركود الخطي والباركود النصي يبقيان على الباركود الأساسي للصنف. الشفرة = بداية + الباركود (اختياري) + كود الصنف + السعر كعدد صحيح + نهاية.</p>
         <div class="row">
           <div class="col-md-6">
             <div class="form-group">
@@ -208,7 +204,6 @@ $bdPriceSources = [
                 <option value="after" <?= $bd['embed_prices'] === 'after' ? 'selected' : '' ?>>سعر واحد</option>
                 <option value="after_before" <?= $bd['embed_prices'] === 'after_before' ? 'selected' : '' ?>>سعرين</option>
               </select>
-              <small class="form-text text-muted">السعر بدون رقم عشري: 12.50 تصبح 13.</small>
             </div>
           </div>
         </div>
@@ -251,7 +246,6 @@ $bdPriceSources = [
             <div id="bdPreviewLabel" dir="ltr" style="direction:ltr;"></div>
           </div>
         </div>
-        <p class="small text-muted mt-2 mb-0">المعاينة بصنف تجريبي. الطباعة تستخدم بيانات الصنف الفعلية.</p>
       </div>
     </div>
   </div>

@@ -81,15 +81,15 @@ class InvoiceHeader extends InvoiceElementBase
 
         ob_start();
         ?>
-        <div class="row frst-row bg--200">
+        <div class="d-flex align-items-end flex-nowrap frst-row invoice-header-row bg--200 p-0 m-0">
             <?php if ($isBarcodePrint): ?>
             <!-- مستند طباعة باركود: أصناف فقط — باقي الحقول افتراضية مخفية -->
-            <div class="col-md-2">
-                <label for="">التاريخ</label>
+            <div class="invoice-h-field" style="flex:0 0 140px;">
+                <label for="pro_date">التاريخ</label>
                 <input type="date" class="form-control bg-secondary" name="pro_date" id="pro_date"
                        value="<?php echo $this->getProDate(); ?>">
             </div>
-            <div class="col-md-2">
+            <div class="invoice-h-field" style="flex:0 0 120px;">
                 <label for="">رقم المستند</label>
                 <input name="pro_id" type="text" class="form-control form-control-sm"
                        value="<?php echo $this->getProId(); ?>" readonly>
@@ -102,15 +102,15 @@ class InvoiceHeader extends InvoiceElementBase
             <input type="hidden" name="price_list" id="invoicePriceList" value="1">
             <?php elseif ($isStoreTransfer): ?>
             <!-- من مخزن (مصدر) -->
-            <div class="col-md-2">
-                <label for="">من مخزن</label>
+            <div class="invoice-h-field" style="flex:1 1 180px; min-width:140px;">
+                <label for="invoiceStore">من مخزن</label>
                 <select name="store_id" id="invoiceStore" class="select2 form-control form-control-sm">
                     <?php $this->renderStoreOptions(); ?>
                 </select>
             </div>
             <!-- إلى مخزن (هدف) — يُحفظ في acc2_id ثم يُحوَّل إلى acc1 في القيد -->
-            <div class="col-md-2">
-                <label for="">إلى مخزن</label>
+            <div class="invoice-h-field" style="flex:1 1 180px; min-width:140px;">
+                <label for="mySelectEmp">إلى مخزن</label>
                 <select class="select2 form-control form-control-sm" name="acc2_id" id="mySelectEmp">
                     <?php $this->renderDestStoreOptions(); ?>
                 </select>
@@ -118,46 +118,45 @@ class InvoiceHeader extends InvoiceElementBase
             </div>
             <?php else: ?>
             <!-- العميل/المورد -->
-            <div class="col-lg-2">
-                <div class="tool">
-                    <label for="">
-                        <?php if ($this->isAllowAllAccounts()): ?>
-                            العميل / المورد
-                            <button type="button" class="btn bg-lime-200 btn-sm ml-1"
-                                data-toggle="modal"
-                                data-target="#addClientInlineModal" title="إضافة عميل جديد">+ عميل</button>
-                            <button type="button" class="btn bg-lime-200 btn-sm"
-                                data-toggle="modal"
-                                data-target="#addSupplierInlineModal" title="إضافة مورد جديد">+ مورد</button>
-                        <?php else: ?>
-                            <?php echo $clientLabel; ?>
-                            <button type="button" class="btn bg-lime-200 btn-sm"
-                                data-toggle="modal"
-                                data-target="<?php echo ($this->getClientType() === 'supplier') ? '#addSupplierInlineModal' : '#addClientInlineModal'; ?>">+</button>
-                        <?php endif; ?>
-                    </label>
-                    <div class="tooltext">إضافة جديد</div>
-                    <small id="partyBalance" class="font-weight-bold" style="white-space:nowrap; direction:rtl;"
-                           data-sign="<?php echo ($this->getClientType() === 'supplier') ? -1 : 1; ?>"
-                           data-effect="<?php echo $this->getBalanceEffect(); ?>"
-                           data-exclude-op="<?php echo ($this->isEditMode && $this->data) ? (int) $this->data['id'] : 0; ?>"></small>
-                </div>
+            <div class="tool invoice-h-field" style="flex:1 1 220px; min-width:160px;">
+                <label for="mySelectEmp">
+                    <?php if ($this->isAllowAllAccounts()): ?>
+                        العميل / المورد
+                        <button type="button" class="btn bg-lime-200 btn-sm ml-1"
+                            data-toggle="modal"
+                            data-target="#addClientInlineModal" title="إضافة عميل جديد">+ عميل</button>
+                        <button type="button" class="btn bg-lime-200 btn-sm"
+                            data-toggle="modal"
+                            data-target="#addSupplierInlineModal" title="إضافة مورد جديد">+ مورد</button>
+                    <?php else: ?>
+                        <?php echo $clientLabel; ?>
+                        <button type="button" class="btn bg-lime-200 btn-sm"
+                            data-toggle="modal"
+                            data-target="<?php echo ($this->getClientType() === 'supplier') ? '#addSupplierInlineModal' : '#addClientInlineModal'; ?>">+</button>
+                    <?php endif; ?>
+                </label>
+                <div class="tooltext">إضافة جديد</div>
+                <small id="partyBalance" class="font-weight-bold" style="white-space:nowrap; direction:rtl;"
+                       data-sign="<?php echo ($this->getClientType() === 'supplier') ? -1 : 1; ?>"
+                       data-effect="<?php echo $this->getBalanceEffect(); ?>"
+                       data-exclude-op="<?php echo ($this->isEditMode && $this->data) ? (int) $this->data['id'] : 0; ?>"></small>
                 <select class="select2 form-control form-control-sm" name="acc2_id" id="mySelectEmp">
                     <?php $this->renderAccountOptions(); ?>
                 </select>
             </div>
 
             <!-- المخزن -->
-            <div class="col-md-1">
-                <label for="">المخزن</label>
+            <div class="invoice-h-field" style="flex:0 1 140px; min-width:110px;">
+                <label for="invoiceStore">المخزن</label>
                 <select name="store_id" id="invoiceStore" class="select2 form-control form-control-sm">
                     <?php $this->renderStoreOptions(); ?>
                 </select>
             </div>
             <?php endif; ?>
 
+            <?php if (!$isBarcodePrint): ?>
             <!-- الموظف -->
-            <div class="col-md-1">
+            <div class="invoice-h-field" style="flex:0 1 120px; min-width:90px;">
                 <label for="">الموظف</label>
                 <select class="form-control form-control-sm" name="emp_id">
                     <?php $this->renderEmployeeOptions(); ?>
@@ -166,14 +165,14 @@ class InvoiceHeader extends InvoiceElementBase
 
             <!-- الفئة السعرية -->
             <?php if (in_array((int)$this->invoiceType, [3, 11, 14], true)): ?>
-            <div class="col-md-1">
+            <div class="invoice-h-field" style="flex:0 1 120px; min-width:90px;">
                 <label for="invoicePriceList">الفئة السعرية</label>
                 <select class="form-control form-control-sm" name="price_list" id="invoicePriceList">
                     <?php $this->renderPriceListOptions(); ?>
                 </select>
             </div>
             <?php elseif ((int)$this->invoiceType === 4): ?>
-            <div class="col-md-2">
+            <div class="invoice-h-field" style="flex:0 1 150px; min-width:120px;">
                 <label for="invoicePriceList">سعر البيع</label>
                 <select class="form-control form-control-sm" name="price_list" id="invoicePriceList"
                         title="سعر البيع المعروض في عمود س. بيع ويُحفظ في الصنف">
@@ -183,32 +182,33 @@ class InvoiceHeader extends InvoiceElementBase
             <?php endif; ?>
 
             <!-- التاريخ -->
-            <div class="col-md-1">
-                <label for="">التاريخ</label>
-                <input type="date" class="form-control bg-secondary" name="pro_date" id="pro_date" 
+            <div class="invoice-h-field" style="flex:0 1 130px; min-width:110px;">
+                <label for="pro_date">التاريخ</label>
+                <input type="date" class="form-control bg-secondary" name="pro_date" id="pro_date"
                        value="<?php echo $this->getProDate(); ?>">
             </div>
 
             <!-- تاريخ الاستحقاق -->
-            <div class="col-md-1">
+            <div class="invoice-h-field" style="flex:0 1 130px; min-width:110px;">
                 <label for="">تاريخ الاستحقاق</label>
-                <input type="date" class="form-control" name="accural_date" 
+                <input type="date" class="form-control" name="accural_date"
                        value="<?php echo $this->getAccuralDate(); ?>">
             </div>
 
             <!-- رقم الفاتورة -->
-            <div class="col-md-1">
+            <div class="invoice-h-field" style="flex:0 1 90px; min-width:70px;">
                 <label for="">رقم الفاتورة</label>
-                <input name="pro_id" type="text" class="form-control form-control-sm" 
+                <input name="pro_id" type="text" class="form-control form-control-sm"
                        value="<?php echo $this->getProId(); ?>" readonly>
             </div>
 
             <!-- S.N -->
-            <div class="col-md-1">
+            <div class="invoice-h-field" style="flex:0 1 90px; min-width:70px;">
                 <label for="">S.N</label>
-                <input type="text" name="pro_serial" class="form-control form-control-sm" 
+                <input type="text" name="pro_serial" class="form-control form-control-sm"
                        value="<?php echo $this->getProSerial(); ?>">
             </div>
+            <?php endif; ?>
         </div>
 
         <!-- Modal إضافة مورد -->

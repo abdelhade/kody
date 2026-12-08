@@ -162,6 +162,34 @@ body.sales-invoice-page #fatTable thead th {
 color: var(--text-main, #1e293b);
 }
 
+/* هيدر الفاتورة: صف أفقي مضغوط بدون padding/margin */
+.invoice-header-row {
+    gap: 4px;
+    width: 100%;
+    overflow-x: auto;
+}
+.invoice-header-row .invoice-h-field {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-width: 0;
+}
+.invoice-header-row .invoice-h-field > label {
+    display: block;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.invoice-header-row .invoice-h-field > small {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+.invoice-header-row .select2-container,
+.invoice-header-row .form-control {
+    width: 100% !important;
+    margin: 0 !important;
+}
+
 .tool {
 position: relative;
 display: inline-block;

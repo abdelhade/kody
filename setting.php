@@ -99,11 +99,6 @@ endif;
         <strong>النسخة غير مرخصة</strong>
       </div>
       <?php endif; ?>
-      <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm">
-        <button type="button" class="close" data-dismiss="alert" aria-label="إغلاق">&times;</button>
-        <i class="fas fa-exclamation-triangle ml-2"></i>
-        <strong>تنبيه:</strong> التعديل في هذه القائمة يؤثر على سلوك النظام بالكامل. راجع القيم قبل الحفظ.
-      </div>
     </div>
   </section>
 
@@ -224,7 +219,6 @@ endif;
                                 <input type="file" class="custom-file-input" id="company_logo" name="company_logo" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml">
                                 <label class="custom-file-label text-right" for="company_logo">اختر صورة اللوجو...</label>
                               </div>
-                              <small class="form-text text-muted mt-1">الصيغ المسموحة: JPG, PNG, GIF, WEBP, SVG — اتركها فارغة للإبقاء على اللوجو الحالي.</small>
                             </div>
                           </div>
                         </div>
@@ -250,7 +244,6 @@ endif;
                           <label for="edit_pass">كلمة مرور حماية التعديل داخل النظام</label>
                           <input type="text" class="form-control" id="edit_pass" name="edit_pass"
                                  value="<?= htmlspecialchars($rowstg['edit_pass'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                          <small class="form-text text-muted">تُستخدم في بعض شاشات التعديل الحساسة.</small>
                         </div>
                       </div>
                       <div class="col-md-6">
@@ -287,23 +280,12 @@ endif;
                     </h3>
                   </div>
                   <div class="card-body">
-                    <div class="callout callout-info mb-4" style="border-left-color: #17a2b8; background: #f8fafc; border-radius: 8px;">
-                      <h5 class="font-weight-bold text-info"><i class="fas fa-info-circle ml-2"></i> إدارة أطراف المعاملات (العملاء والموردين)</h5>
-                      <p class="text-muted mb-0">
-                        الوضع الافتراضي يقصر فواتير المبيعات ونقاط البيع على العملاء فقط، وفواتير المشتريات على الموردين فقط.
-                        تفعيل هذا الخيار يتيح لك مرونة البيع والشراء لجميع الحسابات (عملاء وموردين) في شاشات الفواتير ونقاط البيع.
-                      </p>
-                    </div>
-
                     <div class="card bg-light border p-3 mb-3" style="border-radius: 10px;">
                       <div class="d-flex align-items-center justify-content-between flex-wrap">
                         <div class="pr-3 mb-2 mb-md-0" style="max-width: 80%;">
-                          <label for="allow_all_accounts" class="h6 font-weight-bold mb-1 text-dark d-block">
+                          <label for="allow_all_accounts" class="h6 font-weight-bold mb-0 text-dark d-block">
                             <i class="fas fa-users-cog text-primary ml-1"></i> البيع والشراء لجميع الحسابات (عملاء وموردين)
                           </label>
-                          <small class="text-muted d-block">
-                            عند تفعيل هذا الخيار، ستظهر جميع الحسابات (العملاء والموردين معاً) في قوائم الاختيار في فواتير المبيعات، المشتريات، المردودات، عروض الأسعار، ونقاط البيع (POS).
-                          </small>
                         </div>
                         <div class="custom-control custom-switch custom-switch-lg pt-1">
                           <input type="checkbox" class="custom-control-input" id="allow_all_accounts" name="allow_all_accounts" value="1"
@@ -327,12 +309,9 @@ endif;
                     <div class="card bg-light border p-3 mb-0" style="border-radius: 10px;">
                       <div class="d-flex align-items-center justify-content-between flex-wrap">
                         <div class="pr-3 mb-2 mb-md-0" style="max-width: 80%;">
-                          <label for="mfg_shift_batch" class="h6 font-weight-bold mb-1 text-dark d-block">
+                          <label for="mfg_shift_batch" class="h6 font-weight-bold mb-0 text-dark d-block">
                             التصنيع من الشيفت
                           </label>
-                          <small class="text-muted d-block">
-                            لما يتفتح، أمر التصنيع يطلب شيفت، ويتعبّي كمية المنتج من إجمالي المصنّع في الشيفت ده، ويتسجل رقم الشيفت كرقم تشغيلة.
-                          </small>
                         </div>
                         <div class="custom-control custom-switch custom-switch-lg pt-1">
                           <input type="checkbox" class="custom-control-input" id="mfg_shift_batch" name="mfg_shift_batch" value="1"
@@ -360,7 +339,6 @@ endif;
                             <option value="barcode" <?= (($rowstg['pos_type'] ?? 'barcode') === 'barcode') ? 'selected' : '' ?>>POS عادي (باركود)</option>
                             <option value="clothes" <?= (($rowstg['pos_type'] ?? 'barcode') === 'clothes') ? 'selected' : '' ?>>POS ملابس</option>
                           </select>
-                          <small class="form-text text-muted">يحدد نوع واجهة POS من القائمة.</small>
                         </div>
                       </div>
                       <div class="col-lg-6">
@@ -379,7 +357,6 @@ endif;
                             }
                             ?>
                           </select>
-                          <small class="form-text text-muted">حجم بطاقات الأصناف في شاشة كاشير المطعم.</small>
                         </div>
                       </div>
                       <div class="col-lg-6">
@@ -397,7 +374,6 @@ endif;
                             }
                             ?>
                           </select>
-                          <small class="form-text text-muted">حجم بطاقات الأصناف في شاشة كاشير الملابس.</small>
                         </div>
                       </div>
                        <div class="col-lg-6">
@@ -415,7 +391,6 @@ endif;
                              }
                              ?>
                            </select>
-                           <small class="form-text text-muted">حجم أزرار التصنيفات في نقطة بيع المطعم (باركود/طاولات) ونقطة بيع الملابس.</small>
                          </div>
                        </div>
                       <div class="col-lg-6">
@@ -426,7 +401,6 @@ endif;
                                    <?= (!empty($rowstg['pos_has_password'])) ? 'checked' : '' ?>>
                             <label class="custom-control-label" for="pos_has_password">طلب مسح باركود قبل فتح POS</label>
                           </div>
-                          <small class="form-text text-muted">عند التفعيل يُطلب التحقق قبل استخدام الكاشير.</small>
                         </div>
                       </div>
                       <div class="col-lg-6">
@@ -437,7 +411,6 @@ endif;
                                    <?= (!empty($rowstg['pos_blind_close'])) ? 'checked' : '' ?>>
                             <label class="custom-control-label" for="pos_blind_close">الكاشير ميشوفش المبلغ المتوقع قبل ما يدخل الجرد</label>
                           </div>
-                          <small class="form-text text-muted">اللي عنده صلاحية "عرض المتوقع في تقفيل الشيفت" يشوفه دايماً.</small>
                         </div>
                       </div>
                     </div>
@@ -500,7 +473,6 @@ endif;
                             <option value="light" <?= ($dbTheme === 'light') ? 'selected' : '' ?>>الوضع الفاتح (Light)</option>
                             <option value="dark" <?= ($dbTheme === 'dark') ? 'selected' : '' ?>>الوضع الداكن (Dark)</option>
                           </select>
-                          <small class="form-text text-muted">يمكن لأي مستخدم التبديل السريع من الشريط العلوي في أي وقت.</small>
                         </div>
                       </div>
                       <div class="col-md-6">
@@ -543,7 +515,6 @@ endif;
                               </option>
                             <?php endforeach; ?>
                           </select>
-                          <small class="form-text text-muted">يُحفظ على هذا الجهاز في الكوكيز ويُطبَّق فوراً على الواجهة.</small>
                         </div>
                       </div>
                     </div>
@@ -661,7 +632,6 @@ endif;
                     </h3>
                   </div>
                   <div class="card-body">
-                    <p class="text-muted">الترخيص مرتبط بعنوان MAC لهذا الجهاز. انسخ العنوان، ولّد المفتاح من صفحة التوليد، ثم أدخله هنا.</p>
                     <div class="form-group">
                       <label>عنوان MAC للجهاز</label>
                       <input type="text" class="form-control" id="machineMac" readonly value="<?= htmlspecialchars($licenseMac !== '' ? $licenseMac : 'تعذر قراءة MAC', ENT_QUOTES, 'UTF-8') ?>">
@@ -690,9 +660,7 @@ endif;
                       <input type="text" class="form-control" id="backup_path" name="backup_path" dir="ltr"
                              value="<?= htmlspecialchars((string)($rowstg['backup_path'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                              placeholder="<?= htmlspecialchars(__DIR__ . DIRECTORY_SEPARATOR . 'BACKUP', ENT_QUOTES, 'UTF-8') ?>">
-                      <small class="form-text text-muted">اترك الحقل فارغاً للحفظ داخل مجلد <code>BACKUP</code> في النظام. مثال: <span dir="ltr">D:\kody-backup</span></small>
                     </div>
-                    <p class="text-muted mb-3">يشغّل التحديثات الناقصة من مجلد <code>update/</code> مرة واحدة لكل إصدار عبر <code>schema_migrations</code>.</p>
                     <div id="db-migration-status" class="alert alert-secondary mb-3">جاري تحميل حالة التحديثات...</div>
                     <div class="d-flex flex-wrap gap-2" style="gap:10px;">
                       <button type="button" class="btn btn-success" id="btnRunMigrations">
@@ -725,17 +693,10 @@ endif;
                     <h3 class="card-title text-primary font-weight-bold mb-0"><i class="fas fa-calendar-alt ml-2"></i> المدد وقواعد البيانات المرتبطة</h3>
                   </div>
                   <div class="card-body">
-                    <p class="text-muted small mb-3">
-                      كل مدة = قاعدة بيانات مستقلة. قفل المدة ينشئ قاعدة جديدة وينقل الأرصدة الافتتاحية (حسابات + مخزون) بدون حركات الفترة المقفلة.
-                    </p>
-
                     <div class="form-group mb-2">
                       <label for="periodDbSelect">اختيار القاعدة / المدة</label>
                       <select id="periodDbSelect" class="form-control" autocomplete="off"></select>
                       <small class="text-muted d-block mt-1" id="periodCurrentLabel">جاري التحميل...</small>
-                      <small class="text-muted d-block">
-                        التبديل يغيّر قاعدتك أنت فقط. لتعيين مدة افتراضية للجميع استخدم الزر الثاني.
-                      </small>
                     </div>
                     <div class="d-flex flex-wrap" style="gap:8px;">
                       <button type="button" class="btn btn-primary" id="btnSwitchPeriod">
@@ -751,7 +712,6 @@ endif;
                     <div class="row">
                       <div class="col-md-6 mb-3">
                         <h6 class="font-weight-bold text-danger"><i class="fas fa-lock ml-1"></i> قفل المدة الحالية</h6>
-                        <p class="small text-muted">يُقفل العمل على المدة الحالية ويُفتح مدة جديدة بأرصدة افتتاحية من الإقفال.</p>
                         <div class="form-group">
                           <label>اسم القاعدة الجديدة</label>
                           <input type="text" class="form-control" id="closeDbName" placeholder="مثال: kody_2026" pattern="[A-Za-z0-9_]{2,64}">
@@ -766,7 +726,6 @@ endif;
                       </div>
                       <div class="col-md-6 mb-3">
                         <h6 class="font-weight-bold text-info"><i class="fas fa-plus-circle ml-1"></i> قاعدة بيانات جديدة (فارغة)</h6>
-                        <p class="small text-muted">ينشئ قاعدة من الهيكل الافتراضي بدون نقل أرصدة، ويضيفها لمجموعة المدد.</p>
                         <div class="form-group">
                           <label>اسم القاعدة</label>
                           <input type="text" class="form-control" id="newDbName" placeholder="مثال: kody_demo" pattern="[A-Za-z0-9_]{2,64}">
@@ -791,7 +750,6 @@ endif;
                     <h3 class="card-title text-info font-weight-bold mb-0"><i class="fab fa-git-alt ml-2"></i> تحديث النظام (Git Pull)</h3>
                   </div>
                   <div class="card-body">
-                    <p class="text-muted mb-3">سحب آخر التحديثات مباشرة من الرابط الموجود في ملف <code>.env</code> تحت المتغير <code>GIT_PULL_URL</code>.</p>
                     <button type="button" class="btn btn-info" id="btnGitPull">
                       <i class="fas fa-sync-alt ml-1"></i> سحب التحديثات (Git Pull)
                     </button>
@@ -808,7 +766,6 @@ endif;
               <div class="card-body d-flex flex-wrap align-items-center justify-content-between py-3">
                 <div class="mb-2 mb-md-0 text-right">
                   <strong class="text-dark"><i class="fas fa-save ml-2 text-success"></i> حفظ جميع التغييرات</strong>
-                  <span class="text-muted d-block small mt-1">بعد الحفظ تظهر رسالة تأكيد، ثم يتم توجيهك إلى لوحة التحكم الرئيسية.</span>
                 </div>
                 <button type="submit" class="btn btn-success btn-lg px-5 font-weight-bold" style="border-radius: 8px;">
                   <i class="fas fa-check ml-2"></i> تأكيد الحفظ
@@ -825,6 +782,62 @@ endif;
   </section>
 </div>
 
+<?php if (Can::check('system.manage')): ?>
+<!-- مودال اختيار / إدخال اسم قاعدة البيانات -->
+<div class="modal fade" id="dbNameModal" tabindex="-1" role="dialog" aria-labelledby="dbNameModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header bg-primary text-white py-3" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0" id="dbNameModalTitle">
+          <i class="fas fa-database ml-2"></i> <span id="dbNameModalTitleText">اسم قاعدة البيانات</span>
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="إغلاق">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group mb-2">
+          <label for="dbNameModalInput">اسم القاعدة</label>
+          <input type="text" class="form-control" id="dbNameModalInput" dir="ltr"
+                 maxlength="64" autocomplete="off" placeholder="مثال: kody_2026"
+                 pattern="[A-Za-z0-9_]{2,64}">
+        </div>
+        <div id="dbNameModalError" class="alert alert-danger py-2 mb-0" style="display:none;"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="dbNameModalConfirm">
+          <i class="fas fa-check ml-1"></i> <span id="dbNameModalConfirmText">تأكيد</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال نتيجة الاستعادة -->
+<div class="modal fade" id="dbResultModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header py-3" id="dbResultModalHeader" style="border-radius: 12px 12px 0 0;">
+        <h5 class="modal-title mb-0" id="dbResultModalTitle">نتيجة العملية</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="إغلاق">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <textarea id="dbResultModalBody" class="form-control" rows="10" dir="auto" readonly
+                  style="font-family: Consolas, monospace; white-space: pre-wrap;"></textarea>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary" id="dbResultModalCopy">
+          <i class="fas fa-copy ml-1"></i> نسخ
+        </button>
+        <button type="button" class="btn btn-primary" data-dismiss="modal">حسناً</button>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <script>
 // Preview اللوجو لما المستخدم يختار صورة
@@ -1057,56 +1070,126 @@ document.addEventListener('DOMContentLoaded', function () {
     return '';
   }
 
-  function askRestoreDbName(defaultName) {
-    var name = prompt('استعادة النسخة باسم ماذا؟\n(حروف إنجليزية / أرقام / _ فقط، 2–64)', defaultName || 'kody2');
-    if (name === null) return null;
-    var err = validateDbName(name);
-    while (err) {
-      name = prompt('خطأ: ' + err + '\n\nاستعادة النسخة باسم ماذا؟', name.trim());
-      if (name === null) return null;
-      err = validateDbName(name);
-    }
-    return name.trim();
-  }
-
-  function askCreateDbName(defaultName, onOk) {
-    function finish(raw) {
-      if (raw === null || raw === undefined) return;
-      var name = String(raw).trim();
-      var err = validateDbName(name);
-      if (err) {
-        alert(err);
-        return;
-      }
-      onOk(name);
-    }
-    if (typeof Swal !== 'undefined' && Swal.fire) {
-      Swal.fire({
-        title: 'اسم قاعدة البيانات الجديدة',
-        text: 'حروف إنجليزية / أرقام / _ فقط (2–64). ستُنشأ من الهيكل الافتراضي وتصبح القاعدة النشطة.',
-        input: 'text',
-        inputValue: defaultName || '',
-        inputPlaceholder: 'مثال: kody_2026',
-        showCancelButton: true,
-        confirmButtonText: 'إنشاء',
-        cancelButtonText: 'إلغاء',
-        confirmButtonColor: '#007bff',
-        inputValidator: function (value) {
-          return validateDbName(value) || null;
-        }
-      }).then(function (result) {
-        if (result.isConfirmed || result.value) finish(result.value);
-      });
+  function showDbResultModal(title, message, ok) {
+    var modal = document.getElementById('dbResultModal');
+    var titleEl = document.getElementById('dbResultModalTitle');
+    var bodyEl = document.getElementById('dbResultModalBody');
+    var headerEl = document.getElementById('dbResultModalHeader');
+    if (!modal || !window.jQuery) {
+      window.alert(message);
       return;
     }
-    finish(prompt('اسم قاعدة البيانات الجديدة\n(حروف إنجليزية / أرقام / _ فقط، 2–64)', defaultName || ''));
+    if (titleEl) titleEl.textContent = title || 'نتيجة العملية';
+    if (bodyEl) bodyEl.value = message || '';
+    if (headerEl) {
+      headerEl.className = 'modal-header py-3 text-white ' + (ok ? 'bg-success' : 'bg-danger');
+      headerEl.style.borderRadius = '12px 12px 0 0';
+    }
+    window.jQuery(modal).modal('show');
   }
+
+  var dbNameModalCallback = null;
+  function askDbNameModal(opts, onOk) {
+    var modal = document.getElementById('dbNameModal');
+    var input = document.getElementById('dbNameModalInput');
+    var errBox = document.getElementById('dbNameModalError');
+    var titleText = document.getElementById('dbNameModalTitleText');
+    var confirmText = document.getElementById('dbNameModalConfirmText');
+    if (!modal || !input || !window.jQuery) {
+      var fallback = window.prompt((opts && opts.title) || 'اسم قاعدة البيانات', (opts && opts.defaultName) || '');
+      if (fallback === null) return;
+      var err = validateDbName(fallback);
+      if (err) {
+        window.alert(err);
+        return;
+      }
+      onOk(fallback.trim());
+      return;
+    }
+
+    dbNameModalCallback = typeof onOk === 'function' ? onOk : null;
+    if (titleText) titleText.textContent = (opts && opts.title) || 'اسم قاعدة البيانات';
+    if (confirmText) confirmText.textContent = (opts && opts.confirmText) || 'تأكيد';
+    input.value = (opts && opts.defaultName) || '';
+    if (errBox) {
+      errBox.style.display = 'none';
+      errBox.textContent = '';
+    }
+    window.jQuery(modal).modal('show');
+    window.jQuery(modal).one('shown.bs.modal', function () {
+      input.focus();
+      input.select();
+    });
+  }
+
+  (function wireDbNameModal() {
+    var modal = document.getElementById('dbNameModal');
+    var input = document.getElementById('dbNameModalInput');
+    var errBox = document.getElementById('dbNameModalError');
+    var confirmBtn = document.getElementById('dbNameModalConfirm');
+    if (!modal || !input || !confirmBtn) return;
+
+    function submitDbName() {
+      var name = (input.value || '').trim();
+      var err = validateDbName(name);
+      if (err) {
+        if (errBox) {
+          errBox.textContent = err;
+          errBox.style.display = 'block';
+        }
+        input.focus();
+        return;
+      }
+      var cb = dbNameModalCallback;
+      dbNameModalCallback = null;
+      if (window.jQuery) window.jQuery(modal).modal('hide');
+      if (cb) cb(name);
+    }
+
+    confirmBtn.addEventListener('click', submitDbName);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        submitDbName();
+      }
+    });
+    input.addEventListener('input', function () {
+      if (errBox) {
+        errBox.style.display = 'none';
+        errBox.textContent = '';
+      }
+    });
+    if (window.jQuery) {
+      window.jQuery(modal).on('hidden.bs.modal', function () {
+        dbNameModalCallback = null;
+      });
+    }
+
+    var copyBtn = document.getElementById('dbResultModalCopy');
+    var resultBody = document.getElementById('dbResultModalBody');
+    if (copyBtn && resultBody) {
+      copyBtn.addEventListener('click', function () {
+        resultBody.select();
+        try {
+          document.execCommand('copy');
+        } catch (e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(resultBody.value).catch(function () {});
+        }
+      });
+    }
+  })();
 
   var btnCreateNewDb = document.getElementById('btnCreateNewDb');
   if (btnCreateNewDb) {
     var suggestedDb = <?= json_encode(preg_replace('/[^A-Za-z0-9_]/', '', (string) ($dbname ?? 'kody')) . '_' . date('Y'), JSON_UNESCAPED_UNICODE) ?>;
     btnCreateNewDb.addEventListener('click', function () {
-      askCreateDbName(suggestedDb, function (dbName) {
+      askDbNameModal({
+        title: 'اسم قاعدة البيانات الجديدة',
+        defaultName: suggestedDb,
+        confirmText: 'إنشاء'
+      }, function (dbName) {
         if (!confirm('إنشاء القاعدة «' + dbName + '» من الهيكل الافتراضي والتبديل إليها؟')) return;
         btnCreateNewDb.disabled = true;
         btnCreateNewDb.innerHTML = '<i class="fas fa-spinner fa-spin ml-1"></i> جاري الإنشاء...';
@@ -1116,10 +1199,16 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch('ajax/db_setup.php', { method: 'POST', body: fd, credentials: 'same-origin' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
-            alert(data.message || (data.success ? 'تم إنشاء القاعدة' : 'فشل الإنشاء'));
-            if (data.success) location.reload();
+            showDbResultModal(
+              data.success ? 'تم إنشاء القاعدة' : 'فشل الإنشاء',
+              data.message || (data.success ? 'تم إنشاء القاعدة' : 'فشل الإنشاء'),
+              !!data.success
+            );
+            if (data.success) {
+              setTimeout(function () { location.reload(); }, 800);
+            }
           })
-          .catch(function () { alert('خطأ في الاتصال بالخادم'); })
+          .catch(function () { showDbResultModal('خطأ', 'خطأ في الاتصال بالخادم', false); })
           .finally(function () {
             btnCreateNewDb.disabled = false;
             btnCreateNewDb.innerHTML = '<i class="fas fa-plus-circle ml-1"></i> إنشاء قاعدة جديدة';
@@ -1133,11 +1222,15 @@ document.addEventListener('DOMContentLoaded', function () {
   var pendingRestoreDbName = '';
   if (btnRestore && backupInput) {
     btnRestore.addEventListener('click', function () {
-      var dbName = askRestoreDbName('kody2');
-      if (!dbName) return;
-      pendingRestoreDbName = dbName;
-      backupInput.value = '';
-      backupInput.click();
+      askDbNameModal({
+        title: 'استعادة النسخة باسم قاعدة',
+        defaultName: 'kody2',
+        confirmText: 'اختيار الملف'
+      }, function (dbName) {
+        pendingRestoreDbName = dbName;
+        backupInput.value = '';
+        backupInput.click();
+      });
     });
     backupInput.addEventListener('change', function () {
       var file = backupInput.files && backupInput.files[0];
@@ -1146,7 +1239,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!file) return;
       var nameErr = validateDbName(dbName);
       if (nameErr) {
-        alert(nameErr);
+        showDbResultModal('اسم غير صالح', nameErr, false);
         backupInput.value = '';
         return;
       }
@@ -1168,14 +1261,17 @@ document.addEventListener('DOMContentLoaded', function () {
           if (data.error_groups && data.error_groups.length) {
             console.table(data.error_groups);
           }
-          // alert يقطع الرسائل الطويلة — نافذة قابلة للنسخ
-          window.prompt('نتيجة الاستعادة (Ctrl+A ثم Ctrl+C للنسخ):', msg);
+          showDbResultModal(
+            data.success ? 'تم الاستعادة' : 'فشلت الاستعادة',
+            msg,
+            !!data.success
+          );
           if (data.success) {
             loadMigrationStatus();
             if (typeof loadPeriods === 'function') loadPeriods();
           }
         })
-        .catch(function () { alert('خطأ في رفع أو استعادة الملف'); })
+        .catch(function () { showDbResultModal('خطأ', 'خطأ في رفع أو استعادة الملف', false); })
         .finally(function () {
           btnRestore.disabled = false;
           btnRestore.innerHTML = '<i class="fas fa-file-import ml-1"></i> استعادة نسخة احتياطية';

@@ -80,7 +80,6 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
       </div>
       <div>
         <h4 class="card-title text-dark font-weight-bold mb-0">مصمم قوالب الفواتير والإيصالات الديناميكي</h4>
-        <small class="text-muted d-block">تحكم كامل في مظهر الفاتورة والريسيت، وتفعيل الحقول والأعمدة مع معاينة حية فورية</small>
       </div>
     </div>
     <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
@@ -135,7 +134,6 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
           <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center">
             <div>
               <h6 class="mb-0 font-weight-bold text-dark"><i class="fas fa-toggle-on text-success ml-2"></i> تفعيل المحرك الديناميكي للطباعة</h6>
-              <small class="text-muted">عند التفعيل يتم تطبيق جميع التخصيصات والأعمدة والأحجام تلقائياً على فواتير الكاشير والمبيعات</small>
             </div>
             <div class="custom-control custom-switch custom-switch-lg">
               <input type="checkbox" class="custom-control-input rd-live" id="rd_enabled" name="rd_enabled" value="1" <?= !empty($rd['enabled']) ? 'checked' : '' ?>>
@@ -167,10 +165,7 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
                 بون التحضير فقط
               </label>
             </div>
-            <small class="form-text text-muted mb-3">
-              لإلغاء البون اختَر «الفاتورة فقط».
-              <span id="rdPrintJobsStatus" class="font-weight-bold text-success"></span>
-            </small>
+            <span id="rdPrintJobsStatus" class="font-weight-bold text-success d-block mb-3"></span>
 
             <label class="font-weight-bold d-block mb-2">
               <i class="fas fa-print text-primary ml-1"></i>
@@ -186,10 +181,7 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
                 مباشرة — عبر وكيل الطباعة بدون عرض
               </label>
             </div>
-            <small class="form-text text-muted mb-0">
-              عند اختيار الاتنين: بون التحضير ثم الفاتورة.
-              <span id="rdDirectPrintStatus" class="font-weight-bold text-success"></span>
-            </small>
+            <span id="rdDirectPrintStatus" class="font-weight-bold text-success d-block"></span>
           </div>
         </div>
 
@@ -532,7 +524,6 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
             </div>
             <div id="rdPanelItems" class="rd-panel" aria-labelledby="rdHeadingItems">
               <div class="card-body">
-                <p class="small text-muted mb-3">اختر الأعمدة التي تظهر في جدول الأصناف في الفاتورة المطبوعة:</p>
                 <div class="row">
                   <div class="col-6 col-md-3">
                     <div class="custom-control custom-switch mb-3">
@@ -697,7 +688,6 @@ $company_add_val  = !empty($rowstg['company_add'])  ? $rowstg['company_add']  : 
                     <div class="form-group mb-2">
                       <label for="rd_vat_rate" class="small font-weight-bold">نسبة الضريبة %</label>
                       <input type="number" class="form-control form-control-sm rd-live" id="rd_vat_rate" name="rd_vat_rate" min="0" max="100" step="0.01" value="<?= htmlspecialchars((string)($rd['totals']['vat_rate'] ?? 14), ENT_QUOTES, 'UTF-8') ?>">
-                      <small class="text-muted">مطلوب رقم ضريبي في الترويسة ليعمل الـ QR</small>
                     </div>
                   </div>
                 </div>
