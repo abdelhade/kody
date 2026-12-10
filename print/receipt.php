@@ -201,6 +201,11 @@ html, body {
     background: #fff;
     color: #000;
 }
+.actions a.excel-btn {
+    background: #15803d;
+    border-color: #15803d;
+    color: #fff;
+}
 #printed {
     width: <?= ($receipt_paper_width === '100%') ? '100%; max-width: 850px;' : htmlspecialchars($receipt_paper_width, ENT_QUOTES, 'UTF-8') ?>;
     margin: 0 auto;
@@ -343,6 +348,7 @@ html, body {
 
 <div class="actions no-print">
     <button type="button" id="printButton">طباعة الفاتورة</button>
+    <a href="print_sales.php?id=<?= (int)$id ?>&export=excel" class="excel-btn">تصدير Excel</a>
     <a href="combo.php?id=<?= (int)$id ?>">تحضير + فاتورة</a>
     <?php if ($from_invoice): ?>
     <label for="printCashierCheck" style="display:inline-flex; align-items:center; gap:6px; margin:4px; cursor:pointer; font-weight:bold;">
