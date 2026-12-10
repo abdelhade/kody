@@ -6,7 +6,8 @@ if (!isset($_SESSION['login'])) {
 }
 
 $id_early = isset($_GET['id']) ? intval($_GET['id']) : 0;
-if ($id_early > 0 && isset($_COOKIE['invoice_print_cashier']) && $_COOKIE['invoice_print_cashier'] === '1') {
+$is_excel_export = isset($_GET['export']) && $_GET['export'] === 'excel';
+if (!$is_excel_export && $id_early > 0 && isset($_COOKIE['invoice_print_cashier']) && $_COOKIE['invoice_print_cashier'] === '1') {
     header('Location: receipt.php?id=' . $id_early . '&src=invoice');
     exit;
 }
@@ -243,6 +244,25 @@ while ($rowdet = $resdet->fetch_assoc()) {
         'discount' => $item_disc,
         'total' => (float)$rowdet['det_value'],
     ];
+}
+
+if ($is_excel_export) {
+    require_once __DIR__ . '/../classes/KodyExcelExporter.php';
+    $excelRows = [];
+    foreach ($items as $it) {
+        $excelRows[] = [
+            (string)$it['code'],
+            (float)$it['qty'],
+            (float)$it['price'],
+        ];
+    }
+    $invNum = !empty($rowfat['pro_id']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$rowfat['pro_id']) : (string)$id;
+    KodyExcelExporter::download(
+        'invoice_' . $invNum . '.xlsx',
+        ['code', 'quantity', 'price'],
+        $excelRows,
+        ['sheetName' => 'Invoice', 'rtl' => false]
+    );
 }
 
 // الحسابات المالية الإجمالية
@@ -683,7 +703,7 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
             gap: 12px;
             flex-wrap: wrap;
         }
-        .actions-bar button, .actions-bar a.back-btn {
+        .actions-bar button, .actions-bar a.back-btn, .actions-bar a.excel-btn {
             background: #0f172a;
             color: #ffffff;
             border: none;
@@ -701,6 +721,12 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
         }
         .actions-bar button:hover {
             background: #1e293b;
+        }
+        .actions-bar a.excel-btn {
+            background: #15803d;
+        }
+        .actions-bar a.excel-btn:hover {
+            background: #166534;
         }
         .actions-bar a.back-btn {
             background: #64748b;
@@ -1108,6 +1134,9 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
     <button type="button" id="printButton">
         طباعة الفاتورة
     </button>
+    <a href="print_sales.php?id=<?= (int)$id ?>&export=excel" class="excel-btn">
+        تصدير Excel
+    </a>
     <a href="combo.php?id=<?= (int)$id ?>" class="back-btn">
         تحضير + فاتورة
     </a>
