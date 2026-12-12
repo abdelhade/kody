@@ -1,5 +1,22 @@
 <?php
 
+/**
+ * عرض رقم الطباعة بدون أصفار عشرية زائدة: 1320 → 1,320 و 1248.50 → 1,248.5
+ */
+function kody_print_num($value, int $maxDecimals = 2, bool $thousands = true): string
+{
+    $n = (float) $value;
+    if (!is_finite($n)) {
+        $n = 0.0;
+    }
+    $maxDecimals = max(0, min(6, $maxDecimals));
+    $s = number_format($n, $maxDecimals, '.', $thousands ? ',' : '');
+    if (strpos($s, '.') !== false) {
+        $s = rtrim(rtrim($s, '0'), '.');
+    }
+    return ($s === '-0' || $s === '') ? '0' : $s;
+}
+
 function kody_receipt_design_defaults(): array
 {
     return [

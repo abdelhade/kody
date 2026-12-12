@@ -632,7 +632,7 @@ while ($rowdet = $resdet->fetch_assoc()) {
     <td style="text-align:right; padding-right:4px;">
         <?= htmlspecialchars($iname) ?>
         <?php if ($show_disc_subline && $lineDisc > 0 && !$col_disc): ?>
-            <div style="font-size:10px; font-weight:normal; color:#555;">(خصم: <?= number_format($lineDisc, 2) ?>)</div>
+            <div style="font-size:10px; font-weight:normal; color:#555;">(خصم: <?= kody_print_num($lineDisc) ?>)</div>
         <?php endif; ?>
         <?php
         $lineNotes = trim((string) ($rowdet['notes'] ?? ''));
@@ -642,11 +642,11 @@ while ($rowdet = $resdet->fetch_assoc()) {
         <?php endif; ?>
     </td>
     <?php endif; ?>
-    <?php if ($col_qty): ?><td><?= (int) round((float) $qty) ?></td><?php endif; ?>
+    <?php if ($col_qty): ?><td><?= kody_print_num($qty, 3, false) ?></td><?php endif; ?>
     <?php if ($col_unit): ?><td><?= htmlspecialchars($unit_name) ?></td><?php endif; ?>
-    <?php if ($col_price): ?><td><?= number_format($linePrice, 2) ?></td><?php endif; ?>
-    <?php if ($col_disc): ?><td><?= $lineDisc > 0 ? number_format($lineDisc, 2) : '-' ?></td><?php endif; ?>
-    <?php if ($col_tot): ?><td><?= number_format((float)$rowdet['det_value'], 2) ?></td><?php endif; ?>
+    <?php if ($col_price): ?><td><?= kody_print_num($linePrice) ?></td><?php endif; ?>
+    <?php if ($col_disc): ?><td><?= $lineDisc > 0 ? kody_print_num($lineDisc) : '-' ?></td><?php endif; ?>
+    <?php if ($col_tot): ?><td><?= kody_print_num((float)$rowdet['det_value']) ?></td><?php endif; ?>
 </tr>
 <?php } ?>
 </tbody>
@@ -716,69 +716,69 @@ $show_vat_lines = (!empty($totCfg['show_vat']) || $vat_qr !== null) && $vat_amou
 <?php if (!empty($totCfg['show_items_total']) && $total_item_disc > 0): ?>
 <tr>
     <td class="tot-label">إجمالي الأصناف</td>
-    <td class="tot-val"><?= number_format($fat_total + $total_item_disc, 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($fat_total + $total_item_disc) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_items_disc']) && $total_item_disc > 0): ?>
 <tr>
     <td class="tot-label">خصم الأصناف</td>
-    <td class="tot-val disc">- <?= number_format($total_item_disc, 2) ?></td>
+    <td class="tot-val disc">- <?= kody_print_num($total_item_disc) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_subtotal'])): ?>
 <tr>
     <td class="tot-label">الإجمالي</td>
-    <td class="tot-val"><?= number_format($fat_total, 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($fat_total) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_inv_disc']) && $disc_val > 0): ?>
 <tr>
-    <td class="tot-label">الخصم <?= $disc_pct > 0 ? '('.$disc_pct.'%)' : '' ?></td>
-    <td class="tot-val disc">- <?= number_format($disc_val, 2) ?></td>
+    <td class="tot-label">الخصم <?= $disc_pct > 0 ? '('.kody_print_num($disc_pct, 2, false).'%)' : '' ?></td>
+    <td class="tot-val disc">- <?= kody_print_num($disc_val) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_extra']) && $plus_val > 0): ?>
 <tr>
-    <td class="tot-label">الإضافي <?= $plus_pct > 0 ? '('.$plus_pct.'%)' : '' ?></td>
-    <td class="tot-val plus">+ <?= number_format($plus_val, 2) ?></td>
+    <td class="tot-label">الإضافي <?= $plus_pct > 0 ? '('.kody_print_num($plus_pct, 2, false).'%)' : '' ?></td>
+    <td class="tot-val plus">+ <?= kody_print_num($plus_val) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if ($show_vat_lines): ?>
 <tr>
     <td class="tot-label">قبل الضريبة</td>
-    <td class="tot-val"><?= number_format($vat_amounts['exclusive'], 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($vat_amounts['exclusive']) ?></td>
 </tr>
 <tr>
-    <td class="tot-label">ضريبة القيمة المضافة (<?= rtrim(rtrim(number_format($vat_amounts['rate'], 2, '.', ''), '0'), '.') ?>%)</td>
-    <td class="tot-val"><?= number_format($vat_amounts['vat'], 2) ?></td>
+    <td class="tot-label">ضريبة القيمة المضافة (<?= kody_print_num($vat_amounts['rate'], 2, false) ?>%)</td>
+    <td class="tot-val"><?= kody_print_num($vat_amounts['vat']) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_net'])): ?>
 <tr>
     <td class="tot-label"><?= $show_vat_lines ? 'الإجمالي شامل الضريبة' : 'الصافي' ?></td>
-    <td class="tot-val net"><?= number_format($show_vat_lines ? $vat_amounts['total'] : $fat_net, 2) ?></td>
+    <td class="tot-val net"><?= kody_print_num($show_vat_lines ? $vat_amounts['total'] : $fat_net) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!empty($totCfg['show_paid']) && !$is_non_cash_doc): ?>
 <tr>
     <td class="tot-label">المدفوع</td>
-    <td class="tot-val paid"><?= number_format($paid_amount, 2) ?></td>
+    <td class="tot-val paid"><?= kody_print_num($paid_amount) ?></td>
 </tr>
 <?php if ($notes_paid_cash > 0.001 && $notes_paid_bank > 0.001): ?>
 <tr>
     <td class="tot-label">منها كاش</td>
-    <td class="tot-val"><?= number_format($notes_paid_cash, 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($notes_paid_cash) ?></td>
 </tr>
 <tr>
     <td class="tot-label">منها شبكة</td>
-    <td class="tot-val"><?= number_format($notes_paid_bank, 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($notes_paid_bank) ?></td>
 </tr>
 <?php endif; ?>
 <?php endif; ?>
@@ -786,14 +786,14 @@ $show_vat_lines = (!empty($totCfg['show_vat']) || $vat_qr !== null) && $vat_amou
 <?php if (!empty($totCfg['show_change']) && !$is_non_cash_doc && $change_amount > 0.001): ?>
 <tr>
     <td class="tot-label">الباقي</td>
-    <td class="tot-val change-pos"><?= number_format($change_amount, 2) ?></td>
+    <td class="tot-val change-pos"><?= kody_print_num($change_amount) ?></td>
 </tr>
 <?php endif; ?>
 
 <?php if (!$is_non_cash_doc && $remaining_amount > 0.001): ?>
 <tr>
     <td class="tot-label">المتبقي</td>
-    <td class="tot-val disc" style="color: #b91c1c; font-weight: bold;"><?= number_format($remaining_amount, 2) ?></td>
+    <td class="tot-val disc" style="color: #b91c1c; font-weight: bold;"><?= kody_print_num($remaining_amount) ?></td>
 </tr>
 <?php endif; ?>
 </table>
@@ -805,12 +805,12 @@ $show_bal_after = !empty($design['customer']['show_balance_after']);
 if ($party_balance !== null && ($show_bal_before || $show_bal_after)):
     $fmtBal = static function (float $v): string {
         if ($v > 0.001) {
-            return number_format($v, 2) . ' (عليه)';
+            return kody_print_num($v) . ' (عليه)';
         }
         if ($v < -0.001) {
-            return number_format(abs($v), 2) . ' (له)';
+            return kody_print_num(abs($v)) . ' (له)';
         }
-        return number_format(0, 2);
+        return kody_print_num(0);
     };
 ?>
 <table class="rcpt-totals">
@@ -822,12 +822,12 @@ if ($party_balance !== null && ($show_bal_before || $show_bal_after)):
 <?php endif; ?>
 <tr>
     <td class="tot-label">صافي الفاتورة</td>
-    <td class="tot-val"><?= number_format($party_balance['net'], 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($party_balance['net']) ?></td>
 </tr>
 <?php if ($party_balance['paid'] != 0): ?>
 <tr>
     <td class="tot-label">المدفوع</td>
-    <td class="tot-val"><?= number_format($party_balance['paid'], 2) ?></td>
+    <td class="tot-val"><?= kody_print_num($party_balance['paid']) ?></td>
 </tr>
 <?php endif; ?>
 <?php if ($show_bal_after): ?>

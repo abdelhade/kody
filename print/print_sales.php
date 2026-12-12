@@ -318,11 +318,7 @@ if ($paidval >= $fat_net) {
 $remaining = $remaining_val;
 
 $fmtMoney = static function ($v) {
-    $v = (float)$v;
-    if (abs($v - round($v)) < 0.0001) {
-        return number_format($v, 0);
-    }
-    return number_format($v, 2);
+    return kody_print_num($v);
 };
 
 $fmtBal = static function ($v) use ($fmtMoney) {
@@ -334,7 +330,7 @@ $fmtBal = static function ($v) use ($fmtMoney) {
     } elseif ($v < -0.001) {
         return $abs . ' (له)';
     }
-    return '0.00';
+    return kody_print_num(0);
 };
 
 $total_before_disc = $fat_total + $total_item_disc;
@@ -946,15 +942,15 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
                 <td><?= $idx ?></td>
                 <td><?= htmlspecialchars((string)$itm['code'], ENT_QUOTES, 'UTF-8') ?></td>
                 <td class="item-name"><?= htmlspecialchars((string)$itm['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                <td><?= (int) round((float) $itm['qty']) ?></td>
+                <td><?= kody_print_num($itm['qty'], 3, false) ?></td>
                 <td><?= htmlspecialchars((string)$itm['unit'], ENT_QUOTES, 'UTF-8') ?></td>
-                <td><?= number_format($itm['price'], 2) ?></td>
+                <td><?= kody_print_num($itm['price']) ?></td>
                 <?php if ($has_any_item_disc): ?>
                 <td style="color: <?= $itm['discount'] > 0 ? '#b91c1c' : 'inherit' ?>;">
-                    <?= $itm['discount'] > 0 ? number_format($itm['discount'], 2) : '-' ?>
+                    <?= $itm['discount'] > 0 ? kody_print_num($itm['discount']) : '-' ?>
                 </td>
                 <?php endif; ?>
-                <td><strong><?= number_format($itm['total'], 2) ?></strong></td>
+                <td><strong><?= kody_print_num($itm['total']) ?></strong></td>
             </tr>
             <?php endforeach; ?>
             <?php if (empty($items)): ?>
@@ -968,7 +964,7 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
                 <td colspan="3" style="text-align: right; padding-right: 14px;">
                     إجمالي الكميات (عدد الأصناف: <?= count($items) ?>)
                 </td>
-                <td><?= (int) round((float) $total_qty) ?></td>
+                <td><?= kody_print_num($total_qty, 3, false) ?></td>
                 <td colspan="<?= $has_any_item_disc ? 4 : 3 ?>"></td>
             </tr>
         </tfoot>
@@ -1061,13 +1057,13 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
                     <?php endif; ?>
                     <?php if ($disc_val > 0): ?>
                     <tr>
-                        <td class="lbl">خصم الفاتورة <?= $disc_pct_head > 0 ? '(' . $disc_pct_head . '%)' : '' ?>:</td>
+                        <td class="lbl">خصم الفاتورة <?= $disc_pct_head > 0 ? '(' . kody_print_num($disc_pct_head, 2, false) . '%)' : '' ?>:</td>
                         <td class="val" style="color: #b91c1c;">- <?= htmlspecialchars($fmtMoney($disc_val), ENT_QUOTES, 'UTF-8') ?></td>
                     </tr>
                     <?php endif; ?>
                     <?php if ($plus_val > 0): ?>
                     <tr>
-                        <td class="lbl">الإضافي <?= $plus_pct_head > 0 ? '(' . $plus_pct_head . '%)' : '' ?>:</td>
+                        <td class="lbl">الإضافي <?= $plus_pct_head > 0 ? '(' . kody_print_num($plus_pct_head, 2, false) . '%)' : '' ?>:</td>
                         <td class="val" style="color: #15803d;">+ <?= htmlspecialchars($fmtMoney($plus_val), ENT_QUOTES, 'UTF-8') ?></td>
                     </tr>
                     <?php endif; ?>
@@ -1077,7 +1073,7 @@ $show_vat_lines = (!empty($design['totals']['show_vat']) || $vat_qr !== null) &&
                         <td class="val"><?= htmlspecialchars($fmtMoney($vat_amounts['exclusive']), ENT_QUOTES, 'UTF-8') ?></td>
                     </tr>
                     <tr>
-                        <td class="lbl">ضريبة القيمة المضافة (<?= rtrim(rtrim(number_format($vat_amounts['rate'], 2, '.', ''), '0'), '.') ?>%):</td>
+                        <td class="lbl">ضريبة القيمة المضافة (<?= kody_print_num($vat_amounts['rate'], 2, false) ?>%):</td>
                         <td class="val"><?= htmlspecialchars($fmtMoney($vat_amounts['vat']), ENT_QUOTES, 'UTF-8') ?></td>
                     </tr>
                     <?php endif; ?>
