@@ -360,32 +360,10 @@ if (!$isLazyAjax):
                             <tr data-search="<?= $dataSearch ?>">
                                 <td><?= $x ?></td>
                                 <td><?= $rowitm['id'] ?></td>
-                                <td class="item-barcodes-cell">
+                                <td>
                                     <button type="button" class="btn btn-link btn-sm p-0 item-barcodes-btn" data-barcodes="<?= $barcodePayload ?>" title="باركودات الصنف">
                                         <?= $itemBarcode !== '' ? htmlspecialchars($itemBarcode, ENT_QUOTES, 'UTF-8') : '—' ?>
                                     </button>
-                                    <?php
-                                    $seenListBarcodes = [];
-                                    if ($itemBarcode !== '') {
-                                        $seenListBarcodes[$itemBarcode] = true;
-                                    }
-                                    foreach ($unitRows as $listUnit) {
-                                        $listUnitName = trim((string) ($listUnit['uname'] ?? ''));
-                                        $listUnitBc = trim((string) ($listUnit['unit_barcode'] ?? ''));
-                                        if ($listUnitBc !== '' && empty($seenListBarcodes[$listUnitBc])) {
-                                            $seenListBarcodes[$listUnitBc] = true;
-                                            echo '<div class="item-unit-barcode"><span>' . htmlspecialchars($listUnitName !== '' ? $listUnitName : 'وحدة', ENT_QUOTES, 'UTF-8') . '</span> ' . htmlspecialchars($listUnitBc, ENT_QUOTES, 'UTF-8') . '</div>';
-                                        }
-                                        foreach (($listUnit['extra_barcodes'] ?? []) as $listExtraBc) {
-                                            $listExtraBc = trim((string) $listExtraBc);
-                                            if ($listExtraBc === '' || !empty($seenListBarcodes[$listExtraBc])) {
-                                                continue;
-                                            }
-                                            $seenListBarcodes[$listExtraBc] = true;
-                                            echo '<div class="item-extra-barcode"><span>زيادة' . ($listUnitName !== '' ? ' · ' . htmlspecialchars($listUnitName, ENT_QUOTES, 'UTF-8') : '') . '</span> ' . htmlspecialchars($listExtraBc, ENT_QUOTES, 'UTF-8') . '</div>';
-                                        }
-                                    }
-                                    ?>
                                 </td>
                                 <td><b><?= $rowitm['iname'] ?></b><?php if (!empty($rowitm['is_assembly'])) { ?> <span class="badge badge-info">مجمع</span><?php } ?></td>
                                 <td class="qty" data-row-id="<?= $rowitm['id'] ?>" data-original-qty="<?= htmlspecialchars((string) $displayQty, ENT_QUOTES, 'UTF-8') ?>">
