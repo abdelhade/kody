@@ -361,13 +361,21 @@
                   </a>
                   <ul class="nav nav-treeview shadow-inner shadow-slate-500" id="pos-menu" style="display: none;">
                     <?php
-                    $pos_type = $rowstg['pos_type'] ?? 'barcode';
+                    require_once __DIR__ . '/pos_type.php';
+                    $pos_type = kody_normalize_pos_type($rowstg['pos_type'] ?? 'barcode');
                     if ($pos_type === 'clothes') {
                     ?>
                     <li class="nav-item">
                       <a href="pos_clothes.php" class="nav-link">
                         <i class="nav-icon fas fa-tshirt"></i>
                         <p>POS الملابس</p>
+                      </a>
+                    </li>
+                    <?php } elseif ($pos_type === 'market') { ?>
+                    <li class="nav-item">
+                      <a href="pos_supermarket.php" class="nav-link">
+                        <i class="nav-icon fas fa-shopping-cart"></i>
+                        <p>نقطة بيع ماركت</p>
                       </a>
                     </li>
                     <?php } else { ?>
@@ -1278,6 +1286,12 @@
                     <a href="items_start_balance.php" class="nav-link">
                       <i class="nav-icon fas fa-list "></i>
                       <p><?= $lang_items_opening_balance ?></p>
+                    </a>
+                  </li>
+                  <li class="nav-item">
+                    <a href="sky_soft.php" class="nav-link">
+                      <i class="nav-icon fas fa-database"></i>
+                      <p>Sky Soft</p>
                     </a>
                   </li>
                 </ul>

@@ -141,6 +141,7 @@ $(document).ready(function() {
     // ── اختصار F2 للحفظ ─────────────────────────────────────────────────────
     $(document).on('keydown', function(e) {
         if (e.key === 'F2') {
+            if ($('#unitExtraBarcodesModal').hasClass('show')) return;
             e.preventDefault();
             $('#item-main-form').trigger('submit');
         }
@@ -171,6 +172,9 @@ $(document).ready(function() {
         clone.find('input[name="u_val[]"]').val(String(factor)).prop('readonly', false);
         clone.find('input[name="unit_barcode[]"]').val('').removeClass('is-valid is-invalid').removeData('invalid').removeData('linked');
         clone.find('.unit-barcode-error').addClass('d-none');
+        clone.find('.unit-extra-barcodes').val('[]');
+        clone.find('.unit-extra-bc-count').text('0').addClass('d-none');
+        clone.find('.unit-extra-bc-btn').removeClass('has-extras');
 
         var $unitSelect = clone.find('select[name="unit_id[]"]');
         $unitSelect.find('option').each(function() {
@@ -438,6 +442,164 @@ $(document).ready(function() {
             alert('يرجى تصحيح أخطاء باركود الوحدات قبل الحفظ');
             return false;
         }
+
+        var extraDup = false;
+        $('.unit-extra-barcodes').each(function() {
+            var extras = readUnitExtras($(this).closest('.urow'));
+            extras.forEach(function(bc) {
+                if (seenBarcodes[bc] || (mainBarcode && bc === mainBarcode)) {
+                    extraDup = true;
+                }
+                seenBarcodes[bc] = true;
+            });
+        });
+        if (extraDup) {
+            e.preventDefault();
+            alert('باركود زيادة مكرر في نفس الصنف');
+            return false;
+        }
+    });
+
+    function readUnitExtras($row) {
+        var raw = $row.find('.unit-extra-barcodes').val() || '[]';
+        try {
+            var list = JSON.parse(raw);
+            return Array.isArray(list) ? list.map(function(v) { return String(v || '').trim(); }).filter(Boolean) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeUnitExtras($row, extras) {
+        $row.find('.unit-extra-barcodes').val(JSON.stringify(extras));
+        var $count = $row.find('.unit-extra-bc-count');
+        $count.text(String(extras.length));
+        $count.toggleClass('d-none', extras.length === 0);
+        var extraLabel = extras.length > 0
+            ? ('باركودات زيادة للوحدة (' + extras.length + ')')
+            : 'باركودات زيادة للوحدة';
+        $row.find('.unit-extra-bc-btn')
+            .toggleClass('has-extras', extras.length > 0)
+            .attr('aria-label', extraLabel)
+            .attr('title', extraLabel);
+    }
+
+    function collectFormBarcodes(exceptRow) {
+        var seen = {};
+        var main = ($('#barcode').val() || '').trim();
+        if (main) seen[main] = true;
+        $('.urow').each(function() {
+            var $row = $(this);
+            var unitBc = ($row.find('.unit-barcode-input').val() || '').trim();
+            if (unitBc) seen[unitBc] = true;
+            if (exceptRow && $row.is(exceptRow)) return;
+            readUnitExtras($row).forEach(function(bc) { seen[bc] = true; });
+        });
+        return seen;
+    }
+
+    var extraModalRow = null;
+    var extraModalList = [];
+
+    function renderExtraModalList() {
+        var $list = $('#unitExtraBarcodesList');
+        if (!extraModalList.length) {
+            $list.html('<li class="list-group-item text-muted">مفيش باركودات زيادة للوحدة دي</li>');
+            return;
+        }
+        var html = extraModalList.map(function(bc, idx) {
+            return '<li class="list-group-item">'
+                + '<span>' + $('<div>').text(bc).html() + '</span>'
+                + '<button type="button" class="btn btn-link btn-sm text-danger p-0 unit-extra-bc-del" data-idx="' + idx + '" title="حذف"><i class="fas fa-times"></i></button>'
+                + '</li>';
+        }).join('');
+        $list.html(html);
+    }
+
+    function showExtraError(msg) {
+        $('#unitExtraBarcodeError').text(msg || '').toggleClass('d-none', !msg);
+    }
+
+    $(document).on('click', '.unit-extra-bc-btn', function() {
+        extraModalRow = $(this).closest('.urow');
+        extraModalList = readUnitExtras(extraModalRow);
+        var unitName = extraModalRow.find('select[name="unit_id[]"] option:selected').text() || 'الوحدة';
+        $('#unitExtraBarcodesModalTitle').text('باركودات زيادة — ' + unitName);
+        $('#unitExtraBarcodesUnitName').text('الباركود الأساسي: ' + ((extraModalRow.find('.unit-barcode-input').val() || '').trim() || '—'));
+        $('#unitExtraBarcodeInput').val('');
+        showExtraError('');
+        renderExtraModalList();
+        $('#unitExtraBarcodesModal').modal('show');
+        setTimeout(function() { $('#unitExtraBarcodeInput').trigger('focus'); }, 300);
+    });
+
+    function addExtraBarcodeFromModal() {
+        var value = ($('#unitExtraBarcodeInput').val() || '').trim();
+        showExtraError('');
+        if (!value) {
+            showExtraError('اكتب الباركود الزيادة');
+            return;
+        }
+        if (value.length > 20) {
+            showExtraError('باركود الوحدة حتى 20 حرفاً');
+            return;
+        }
+        if (extraModalList.indexOf(value) !== -1) {
+            showExtraError('الباركود موجود في القائمة');
+            return;
+        }
+        var seen = collectFormBarcodes(extraModalRow);
+        extraModalList.forEach(function(bc) { seen[bc] = true; });
+        if (seen[value]) {
+            showExtraError('الباركود مكرر في نفس الصنف');
+            return;
+        }
+
+        var excludeId = extraModalRow.find('.unit-barcode-input').data('id') || 0;
+        $.ajax({
+            url: 'ajax/validate_item.php',
+            type: 'POST',
+            data: { field: 'barcode', value: value, exclude_id: excludeId },
+            dataType: 'json',
+            success: function(response) {
+                if (response.valid === false) {
+                    showExtraError(response.message || 'الباركود مستخدم');
+                    return;
+                }
+                extraModalList.push(value);
+                $('#unitExtraBarcodeInput').val('').trigger('focus');
+                renderExtraModalList();
+            },
+            error: function() {
+                showExtraError('تعذّر التحقق من الباركود');
+            }
+        });
+    }
+
+    $('#unitExtraBarcodeAdd').on('click', addExtraBarcodeFromModal);
+    $('#unitExtraBarcodeInput').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addExtraBarcodeFromModal();
+        }
+    });
+
+    $(document).on('click', '.unit-extra-bc-del', function() {
+        var idx = parseInt($(this).attr('data-idx'), 10);
+        if (!isFinite(idx)) return;
+        extraModalList.splice(idx, 1);
+        renderExtraModalList();
+    });
+
+    $('#unitExtraBarcodesSave').on('click', function() {
+        if (!extraModalRow) return;
+        var pending = ($('#unitExtraBarcodeInput').val() || '').trim();
+        if (pending) {
+            showExtraError('اضغط إضافة قبل الحفظ، أو امسح الباركود المكتوب');
+            return;
+        }
+        writeUnitExtras(extraModalRow, extraModalList);
+        $('#unitExtraBarcodesModal').modal('hide');
     });
 
 });

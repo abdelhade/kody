@@ -512,6 +512,9 @@ function kody_import_error_text(Throwable $e): string
 
 function kody_import_barcode_taken(mysqli $conn, string $barcode, int $exceptItemId): bool
 {
+    if (kody_barcode_taken($conn, $barcode, $exceptItemId)) {
+        return true;
+    }
     $stmt = $conn->prepare('SELECT id FROM myitems WHERE barcode = ? AND id <> ? LIMIT 1');
     $stmt->bind_param('si', $barcode, $exceptItemId);
     $stmt->execute();

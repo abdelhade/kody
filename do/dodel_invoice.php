@@ -73,8 +73,9 @@ $stmt->execute();
 $settings = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
+require_once __DIR__ . '/../includes/pos_type.php';
 $pos_type = $settings['pos_type'] ?? 'barcode';
-$pos_page = ($pos_type === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+$pos_page = kody_pos_page_from_type($pos_type, true);
 
 $return_url = isset($_POST['return_url']) ? $_POST['return_url'] : '';
 

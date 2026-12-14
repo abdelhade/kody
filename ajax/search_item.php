@@ -8,6 +8,7 @@ session_start();
 // استخدام dirname للحصول على المسار الصحيح
 $root_path = dirname(__DIR__);
 include($root_path . '/includes/connect.php');
+require_once $root_path . '/includes/item_unit_sync.php';
 
 header('Content-Type: application/json');
 
@@ -78,10 +79,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['barcode'])) {
                       FROM item_units iu
                       JOIN myitems m ON m.id = iu.item_id
                       LEFT JOIN myunits u ON u.id = iu.unit_id
-                      WHERE iu.unit_barcode = ? AND iu.isdeleted = 0 AND m.isdeleted = 0
+                      WHERE " . kody_unit_barcode_eq_sql($conn) . " AND iu.isdeleted = 0 AND m.isdeleted = 0
                       LIMIT 1";
         $stmt_units = $conn->prepare($sql_units);
-        $stmt_units->bind_param("s", $barcode);
+        if (kody_unit_barcode_bind_count($conn) === 2) {
+            $stmt_units->bind_param("ss", $barcode, $barcode);
+        } else {
+            $stmt_units->bind_param("s", $barcode);
+        }
         $stmt_units->execute();
         $result_units = $stmt_units->get_result();
 

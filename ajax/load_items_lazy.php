@@ -6,6 +6,7 @@
 
 header('Content-Type: application/json');
 require_once '../includes/connect.php';
+require_once '../includes/item_unit_sync.php';
 
 if (isset($_GET['action']) && $_GET['action'] === 'next_barcode') {
     require_once '../includes/item_unit_sync.php';
@@ -32,9 +33,15 @@ try {
     
     if (!empty($search)) {
         if ($by === 'barcode') {
-            $where .= " AND barcode = ?";
-            $params = [$search];
-            $types = 's';
+            $where .= " AND (barcode = ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = myitems.id AND iu.unit_barcode = ?)";
+            $params = [$search, $search];
+            $types = 'ss';
+            if (kody_barcodes_unit_ready($conn)) {
+                $where .= " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = myitems.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode = ?)";
+                $params[] = $search;
+                $types .= 's';
+            }
+            $where .= ")";
         } else {
             $search_terms = explode(' ', $search);
             $name_conds = [];
@@ -51,7 +58,11 @@ try {
             if (empty($iname_cond)) $iname_cond = "1=1";
             if (empty($name2_cond)) $name2_cond = "1=1";
             
-            $where .= " AND (($iname_cond) OR ($name2_cond) OR barcode LIKE ?)";
+            $where .= " AND (($iname_cond) OR ($name2_cond) OR barcode LIKE ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = myitems.id AND iu.unit_barcode LIKE ?)";
+            if (kody_barcodes_unit_ready($conn)) {
+                $where .= " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = myitems.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode LIKE ?)";
+            }
+            $where .= ")";
             
             foreach ($search_terms as $t) {
                 $t = trim($t);
@@ -69,6 +80,12 @@ try {
             }
             $params[] = "%{$search}%";
             $types .= 's';
+            $params[] = "%{$search}%";
+            $types .= 's';
+            if (kody_barcodes_unit_ready($conn)) {
+                $params[] = "%{$search}%";
+                $types .= 's';
+            }
         }
     }
     

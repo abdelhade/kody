@@ -52,12 +52,13 @@ if ($rowfat == null) {
 }
 
 $tybe = (int)($rowfat['pro_tybe'] ?? 0);
+require_once __DIR__ . '/../includes/pos_type.php';
 $pos_type = $rowstg['pos_type'] ?? 'barcode';
 if (isset($_SESSION['lock_after_print']) && $_SESSION['lock_after_print'] === true) {
-    $back_page = '../pos_barcode.php?logout=1';
+    $back_page = kody_pos_page_from_type($pos_type, true) . '?logout=1';
     unset($_SESSION['lock_after_print']);
 } else {
-    $pos_back = ($pos_type === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+    $pos_back = kody_pos_page_from_type($pos_type, true);
     $type_map = [
         3 => '../sales.php?q=sale',
         4 => '../sales.php?q=purchase',

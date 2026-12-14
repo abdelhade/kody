@@ -211,7 +211,8 @@
                                     $edit_link = "sales.php?edit_id=" . $edit_id;
                                     break;
                                 case 9:
-                                    $edit_link = "pos_barcode.php?edit=" . $edit_id;
+                                    require_once __DIR__ . '/includes/pos_type.php';
+                                    $edit_link = kody_pos_edit_page($rowstg['pos_type'] ?? 'barcode') . '?edit=' . $edit_id;
                                     break;
                             }
                         }

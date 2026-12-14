@@ -144,4 +144,31 @@ include('includes/pos_supermarket_content.php');
 ?>
 </div>
 
+<?php
+if (!function_exists('kody_receipt_design_load')) {
+    require_once __DIR__ . '/includes/receipt_design.php';
+}
+$_kody_rd_market = kody_receipt_design_load($rowstg ?? []);
+?>
+<script>
+window.KODY_DIRECT_PRINT = <?= !empty($_kody_rd_market['direct_print']) ? 'true' : 'false' ?>;
+window.KODY_PRINT_JOBS = <?= json_encode(kody_receipt_print_jobs($_kody_rd_market), JSON_UNESCAPED_UNICODE) ?>;
+</script>
+<script src="js/print_agent_client.js?v=<?= time() ?>"></script>
+<script>
+$(document).ready(function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        var printId = parseInt(params.get('print_id') || '0', 10);
+        if (printId > 0 && window.KodyPrintAgent && typeof window.KodyPrintAgent.printInvoice === 'function') {
+            params.delete('print_id');
+            var clean = window.location.pathname + (params.toString() ? ('?' + params.toString()) : '');
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState({}, '', clean);
+            }
+            window.KodyPrintAgent.printInvoice(printId, { direct: !!window.KODY_DIRECT_PRINT });
+        }
+    } catch (e) {}
+});
+</script>
 <?php include('includes/pos_simple_footer.php');?>

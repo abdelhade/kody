@@ -132,7 +132,8 @@ try {
                 $stmt_sett = $conn->prepare("SELECT pos_type FROM settings LIMIT 1");
                 $stmt_sett->execute();
                 $settings = $stmt_sett->get_result()->fetch_assoc();
-                $pos_page = (isset($settings['pos_type']) && $settings['pos_type'] === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+                require_once __DIR__ . '/../includes/pos_type.php';
+                $pos_page = kody_pos_page_from_type($settings['pos_type'] ?? 'barcode', true);
                 header("Location: $pos_page?r=" . time());
             }
             exit;
@@ -363,8 +364,9 @@ if ($submit == 'cash') {
     $settings = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     
+    require_once __DIR__ . '/../includes/pos_type.php';
     $pos_type = $settings['pos_type'] ?? 'barcode';
-    $pos_page = ($pos_type === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+    $pos_page = kody_pos_page_from_type($pos_type, true);
     
     header("Location: $pos_page?r=" . time());
 }

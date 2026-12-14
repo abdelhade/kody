@@ -21,6 +21,7 @@ final class Can
     /** setting.php هي اللي بتعرض فورم الباسورد، والنسخة الاحتياطية من الناف بار */
     private const SETTINGS_LOCK_EXEMPT = [
         'setting.php',
+        'sky_soft.php',
         'do/dobackup.php',
         'do/doedit_settings.php',
         'ajax/save_direct_print.php',

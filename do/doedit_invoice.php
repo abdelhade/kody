@@ -326,10 +326,11 @@ if (InvoiceProcessor::isBarcodePrint($pro_tybe)) {
     exit;
 }
 
+require_once __DIR__ . '/../includes/pos_type.php';
 $redirects = [
     InvoiceProcessor::INVOICE_TYPES['PURCHASE'] => '../operations_summary.php?q=purchase&success=1',
     InvoiceProcessor::INVOICE_TYPES['SALES'] => '../operations_summary.php?q=sale&success=1',
-    InvoiceProcessor::INVOICE_TYPES['POS'] => '../pos_barcode.php?success=1',
+    InvoiceProcessor::INVOICE_TYPES['POS'] => '../' . kody_pos_edit_page($rowstg['pos_type'] ?? 'barcode') . '?success=1',
     InvoiceProcessor::INVOICE_TYPES['BARCODE_PRINT'] => '../operations_summary.php?q=barcode_print&success=1',
 ];
 

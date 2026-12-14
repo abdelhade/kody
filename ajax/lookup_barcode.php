@@ -6,6 +6,7 @@
 
 header('Content-Type: application/json; charset=utf-8');
 require_once '../includes/connect.php';
+require_once '../includes/item_unit_sync.php';
 
 $barcode = isset($_REQUEST['barcode']) ? trim($_REQUEST['barcode']) : '';
 
@@ -23,7 +24,11 @@ function barcodeFetchOne($conn, $query, $value, $type = 's')
     if (!$stmt) {
         return null;
     }
-    $stmt->bind_param($type, $value);
+    if ($type === 'ss') {
+        $stmt->bind_param('ss', $value, $value);
+    } else {
+        $stmt->bind_param($type, $value);
+    }
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -41,16 +46,18 @@ try {
         $barcode
     );
 
-    // 2) باركود وحدة فرعية
+    // 2) باركود وحدة فرعية أو باركود زيادة
     if (!$row) {
+        $bindType = kody_unit_barcode_bind_count($conn) === 2 ? 'ss' : 's';
         $row = barcodeFetchOne(
             $conn,
             "SELECT mi.id, mi.iname, mi.name2, mi.price1, mi.cost_price, iu.unit_barcode AS barcode, iu.u_val
              FROM item_units iu
              JOIN myitems mi ON mi.id = iu.item_id
-             WHERE iu.unit_barcode = ? AND iu.isdeleted = 0 AND mi.isdeleted = 0
+             WHERE " . kody_unit_barcode_eq_sql($conn) . " AND iu.isdeleted = 0 AND mi.isdeleted = 0
              LIMIT 1",
-            $barcode
+            $barcode,
+            $bindType
         );
     }
 

@@ -30,6 +30,8 @@ if ($isLazyAjax) {
     include('includes/sidebar.php');
 }
 
+require_once __DIR__ . '/includes/item_unit_sync.php';
+
 $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
 $group1 = isset($_GET['group1']) ? (int)$_GET['group1'] : 0;
 $group2 = isset($_GET['group2']) ? (int)$_GET['group2'] : 0;
@@ -53,13 +55,21 @@ if ($search !== '') {
     foreach ($keywords as $keyword) {
         $keyword = trim($keyword);
         if ($keyword !== '') {
-            $conditions[] = "(iname LIKE ? OR barcode LIKE ? OR code LIKE ? OR info LIKE ?)";
+            $extraSql = kody_barcodes_unit_ready($conn)
+                ? " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = myitems.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode LIKE ?)"
+                : '';
+            $conditions[] = "(iname LIKE ? OR barcode LIKE ? OR code LIKE ? OR info LIKE ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = myitems.id AND iu.unit_barcode LIKE ?)" . $extraSql . ")";
             $searchTerm = '%' . $keyword . '%';
             $params[] = $searchTerm;
             $params[] = $searchTerm;
             $params[] = $searchTerm;
             $params[] = $searchTerm;
-            $types .= 'ssss';
+            $params[] = $searchTerm;
+            $types .= 'sssss';
+            if ($extraSql !== '') {
+                $params[] = $searchTerm;
+                $types .= 's';
+            }
         }
     }
     if (!empty($conditions)) {
@@ -149,7 +159,9 @@ $storeQtyByItem = [];
 if (!empty($itemRows)) {
     $itemIds = implode(',', array_map(static fn($r) => (int) $r['id'], $itemRows));
     $resunt = $conn->query("SELECT iu.*, u.uname FROM item_units iu LEFT JOIN myunits u ON u.id = iu.unit_id WHERE iu.item_id IN ($itemIds)");
+    $extrasByUnit = kody_load_extras_for_items($conn, array_map(static fn($r) => (int) $r['id'], $itemRows));
     while ($r = $resunt->fetch_assoc()) {
+        $r['extra_barcodes'] = $extrasByUnit[(int) $r['id']] ?? [];
         $unitsByItem[(int) $r['item_id']][] = $r;
     }
     if ($filterStoreId > 0) {
@@ -323,14 +335,58 @@ if (!$isLazyAjax):
                                 $searchParts[] = isset($ur['uname']) ? (string) $ur['uname'] : '';
                                 $searchParts[] = isset($ur['unit_barcode']) ? (string) $ur['unit_barcode'] : '';
                                 $searchParts[] = isset($ur['u_val']) ? (string) $ur['u_val'] : '';
+                                foreach (($ur['extra_barcodes'] ?? []) as $extraBc) {
+                                    $searchParts[] = (string) $extraBc;
+                                }
                             }
                             $dataSearch = htmlspecialchars(implode(' ', array_filter($searchParts)), ENT_QUOTES, 'UTF-8');
+                            $itemBarcode = trim((string) ($rowitm['barcode'] ?? ''));
+                            $barcodeUnits = [];
+                            foreach ($unitRows as $ur) {
+                                $barcodeUnits[] = [
+                                    'unit' => (string) ($ur['uname'] ?? ''),
+                                    'u_val' => (string) ($ur['u_val'] ?? ''),
+                                    'barcode' => trim((string) ($ur['unit_barcode'] ?? '')),
+                                    'extras' => array_values($ur['extra_barcodes'] ?? []),
+                                ];
+                            }
+                            $barcodePayload = htmlspecialchars(json_encode([
+                                'item' => (string) $rowitm['iname'],
+                                'barcode' => $itemBarcode,
+                                'units' => $barcodeUnits,
+                            ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         
                             <tr data-search="<?= $dataSearch ?>">
                                 <td><?= $x ?></td>
                                 <td><?= $rowitm['id'] ?></td>
-                                <td><?= isset($rowitm['barcode']) ? $rowitm['barcode'] : '' ?></td>
+                                <td class="item-barcodes-cell">
+                                    <button type="button" class="btn btn-link btn-sm p-0 item-barcodes-btn" data-barcodes="<?= $barcodePayload ?>" title="باركودات الصنف">
+                                        <?= $itemBarcode !== '' ? htmlspecialchars($itemBarcode, ENT_QUOTES, 'UTF-8') : '—' ?>
+                                    </button>
+                                    <?php
+                                    $seenListBarcodes = [];
+                                    if ($itemBarcode !== '') {
+                                        $seenListBarcodes[$itemBarcode] = true;
+                                    }
+                                    foreach ($unitRows as $listUnit) {
+                                        $listUnitName = trim((string) ($listUnit['uname'] ?? ''));
+                                        $listUnitBc = trim((string) ($listUnit['unit_barcode'] ?? ''));
+                                        if ($listUnitBc !== '' && empty($seenListBarcodes[$listUnitBc])) {
+                                            $seenListBarcodes[$listUnitBc] = true;
+                                            echo '<div class="item-unit-barcode"><span>' . htmlspecialchars($listUnitName !== '' ? $listUnitName : 'وحدة', ENT_QUOTES, 'UTF-8') . '</span> ' . htmlspecialchars($listUnitBc, ENT_QUOTES, 'UTF-8') . '</div>';
+                                        }
+                                        foreach (($listUnit['extra_barcodes'] ?? []) as $listExtraBc) {
+                                            $listExtraBc = trim((string) $listExtraBc);
+                                            if ($listExtraBc === '' || !empty($seenListBarcodes[$listExtraBc])) {
+                                                continue;
+                                            }
+                                            $seenListBarcodes[$listExtraBc] = true;
+                                            echo '<div class="item-extra-barcode"><span>زيادة' . ($listUnitName !== '' ? ' · ' . htmlspecialchars($listUnitName, ENT_QUOTES, 'UTF-8') : '') . '</span> ' . htmlspecialchars($listExtraBc, ENT_QUOTES, 'UTF-8') . '</div>';
+                                        }
+                                    }
+                                    ?>
+                                </td>
                                 <td><b><?= $rowitm['iname'] ?></b><?php if (!empty($rowitm['is_assembly'])) { ?> <span class="badge badge-info">مجمع</span><?php } ?></td>
                                 <td class="qty" data-row-id="<?= $rowitm['id'] ?>" data-original-qty="<?= htmlspecialchars((string) $displayQty, ENT_QUOTES, 'UTF-8') ?>">
                                     <a class="btn btn-sm btn-light" id="item_qty_<?= $rowitm['id'] ?>" href="<?= htmlspecialchars($qtyLink, ENT_QUOTES, 'UTF-8') ?>"><?= $displayQty ?></a>
@@ -432,6 +488,37 @@ if (!$isLazyAjax):
     </section>
 </div>
 
+<div class="modal fade" id="itemBarcodesModal" tabindex="-1" role="dialog" aria-labelledby="itemBarcodesModalTitle" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="itemBarcodesModalTitle">باركودات الصنف</h5>
+                <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="إغلاق">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong id="itemBarcodesItemName"></strong></p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead>
+                            <tr>
+                                <th>الوحدة</th>
+                                <th>المعامل</th>
+                                <th>الباركود</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemBarcodesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal for totals -->
 <div class="modal fade" id="calcModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog">
@@ -464,6 +551,59 @@ if (!$isLazyAjax):
 
 <script>
 $(document).ready(function() {
+    function myitemsEsc(value) {
+        return $('<div>').text(value == null ? '' : String(value)).html();
+    }
+
+    $(document).on('click', '.item-barcodes-btn', function() {
+        var data = {};
+        try {
+            data = JSON.parse($(this).attr('data-barcodes') || '{}') || {};
+        } catch (e) {
+            data = {};
+        }
+        var itemName = data.item || '';
+        var itemBarcode = $.trim(data.barcode || '');
+        var units = Array.isArray(data.units) ? data.units : [];
+        var rows = '';
+        var seen = {};
+
+        units.forEach(function(unit) {
+            var barcode = $.trim(unit.barcode || '');
+            if (barcode !== '') {
+                seen[barcode] = true;
+            }
+            rows += '<tr>'
+                + '<td>' + myitemsEsc(unit.unit || '—') + '</td>'
+                + '<td>' + myitemsEsc(unit.u_val || '—') + '</td>'
+                + '<td>' + myitemsEsc(barcode !== '' ? barcode : '—') + '</td>'
+                + '</tr>';
+            (Array.isArray(unit.extras) ? unit.extras : []).forEach(function(extra) {
+                extra = $.trim(extra || '');
+                if (extra === '' || seen[extra]) return;
+                seen[extra] = true;
+                rows += '<tr>'
+                    + '<td>' + myitemsEsc((unit.unit || '—') + ' — زيادة') + '</td>'
+                    + '<td>' + myitemsEsc(unit.u_val || '—') + '</td>'
+                    + '<td>' + myitemsEsc(extra) + '</td>'
+                    + '</tr>';
+            });
+        });
+
+        if (itemBarcode !== '' && !seen[itemBarcode]) {
+            rows = '<tr><td>باركود الصنف</td><td>1</td><td>' + myitemsEsc(itemBarcode) + '</td></tr>' + rows;
+        }
+
+        if (rows === '') {
+            rows = '<tr><td colspan="3" class="text-center text-muted">مفيش باركودات للصنف ده</td></tr>';
+        }
+
+        $('#itemBarcodesModalTitle').text('باركودات الصنف');
+        $('#itemBarcodesItemName').text(itemName);
+        $('#itemBarcodesBody').html(rows);
+        $('#itemBarcodesModal').modal('show');
+    });
+
     // إيقاف البحث المحلي لعدم التعارض
     $('#search').off('input keyup');
 

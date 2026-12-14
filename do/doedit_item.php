@@ -72,6 +72,7 @@ foreach ($postedUnits as $index => $unit_id) {
         'unit_id' => (int) $unit_id,
         'u_val' => $_POST['u_val'][$index] ?? 1,
         'barcode' => trim((string) ($_POST['unit_barcode'][$index] ?? '')),
+        'extra_barcodes' => kody_decode_extra_barcodes($_POST['unit_extra_barcodes'][$index] ?? '[]'),
         'cost' => (float) ($_POST['cost_price'][$index] ?? 0),
         'price1' => (float) ($_POST['price1'][$index] ?? 0),
         'price2' => (float) ($_POST['price2'][$index] ?? 0),
@@ -81,6 +82,7 @@ foreach ($postedUnits as $index => $unit_id) {
 
 try {
     $unitRows = kody_prepare_unit_barcodes($conn, (string) $barcode, $unitRows, $item_id);
+    $unitRows = kody_prepare_extra_barcodes($conn, (string) $barcode, $unitRows, $item_id);
 } catch (RuntimeException $e) {
     $code = $e->getMessage();
     $allowed = ['duplicate_barcode', 'no_base_unit', 'barcode_length'];
@@ -159,6 +161,7 @@ try {
     $stmtItem->close();
 
     kody_sync_item_units($conn, $item_id, $unitRows);
+    kody_sync_item_extra_barcodes($conn, $item_id, $unitRows);
     $conn->commit();
 } catch (RuntimeException $e) {
     $conn->rollback();

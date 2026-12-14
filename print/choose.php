@@ -42,13 +42,8 @@ if (!$direct) {
     exit;
 }
 
-$posPage = '../pos_barcode.php';
-$posType = $rowstg['pos_type'] ?? 'barcode';
-if ($posType === 'clothes') {
-    $posPage = '../pos_clothes.php';
-} elseif ($posType === 'tables' || $posType === 'restaurant') {
-    $posPage = '../pos_tables.php';
-}
+require_once __DIR__ . '/../includes/pos_type.php';
+$posPage = kody_pos_page_from_type($rowstg['pos_type'] ?? 'barcode', true);
 if (!empty($_SESSION['pos_back_page']) && preg_match('~/pos_[a-z0-9_]+\.php~i', (string) $_SESSION['pos_back_page'], $m)) {
     $posPage = '..' . $m[0];
 }

@@ -1,6 +1,7 @@
 <?php
 session_start();
 include('../includes/connect.php');
+require_once('../includes/item_unit_sync.php');
 
 if(isset($_POST['barcode'])) {
     $barcode = mysqli_real_escape_string($conn, $_POST['barcode']);
@@ -29,7 +30,7 @@ if(isset($_POST['barcode'])) {
                          iu.price1, iu.price2, iu.price3, iu.price1 as price, iu.u_val as u_val
                   FROM item_units iu
                   JOIN myitems m ON m.id = iu.item_id
-                  WHERE iu.unit_barcode = '$barcode' AND m.isdeleted = 0 LIMIT 1";
+                  WHERE " . kody_unit_barcode_eq_sql_escaped($conn, $barcode) . " AND m.isdeleted = 0 LIMIT 1";
                   
     $result_units = $conn->query($sql_units);
     if($result_units && $result_units->num_rows > 0) {

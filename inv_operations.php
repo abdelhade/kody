@@ -1,4 +1,5 @@
 <?php include('includes/header.php') ?>
+<?php require_once __DIR__ . '/includes/item_unit_sync.php'; ?>
 <?php include('includes/navbar.php') ?>
 <?php include('includes/sidebar.php') ?>
 
@@ -80,12 +81,19 @@
                         }
                         if ($search !== '') {
                             $like = '%' . $search . '%';
-                            $where .= ' AND (m.iname LIKE ? OR m.barcode LIKE ? OR m.code LIKE ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = m.id AND iu.unit_barcode LIKE ?))';
+                            $extraSql = kody_barcodes_unit_ready($conn)
+                                ? ' OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = m.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode LIKE ?)'
+                                : '';
+                            $where .= ' AND (m.iname LIKE ? OR m.barcode LIKE ? OR m.code LIKE ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = m.id AND iu.unit_barcode LIKE ?)' . $extraSql . ')';
                             $types .= 'ssss';
                             $params[] = $like;
                             $params[] = $like;
                             $params[] = $like;
                             $params[] = $like;
+                            if ($extraSql !== '') {
+                                $types .= 's';
+                                $params[] = $like;
+                            }
                         }
 
                         $bindFilter = function ($stmt) use ($types, &$params) {

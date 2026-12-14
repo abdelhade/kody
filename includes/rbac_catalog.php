@@ -275,6 +275,7 @@ return [
         'sid'   => [],
         'items' => [
             ['single' => 'settings.manage', 'label' => 'الإعدادات العامة',                 'legacy' => 'role1'],
+            ['single' => 'settings.sky_soft', 'label' => 'اتصال Sky Soft',                 'legacy' => 'role1'],
             ['single' => 'system.manage',   'label' => 'النظام وقاعدة البيانات والترخيص', 'legacy' => 'role1'],
             ['crud'   => 'news',            'label' => 'الأخبار والإعلانات',               'legacy' => 'role1'],
         ],

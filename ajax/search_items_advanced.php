@@ -9,6 +9,7 @@ session_start();
 // استخدام dirname للحصول على المسار الصحيح
 $root_path = dirname(__DIR__);
 include($root_path . '/includes/connect.php');
+require_once $root_path . '/includes/item_unit_sync.php';
 
 header('Content-Type: application/json');
 
@@ -40,11 +41,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['search'])) {
         $name_where = "1=1";
     }
     
+    $extraSql = kody_barcodes_unit_ready($conn)
+        ? ' OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = m.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode LIKE ?)'
+        : '';
     $sql = "SELECT m.*, i.iname as img_filename
             FROM myitems m 
             LEFT JOIN imgs i ON i.itemid = m.id 
             WHERE m.isdeleted = 0 
-            AND (($name_where) OR m.barcode LIKE ? OR m.id = ?)
+            AND (($name_where) OR m.barcode LIKE ? OR m.id = ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = m.id AND iu.unit_barcode LIKE ?)" . $extraSql . ")
             GROUP BY m.id
             ORDER BY m.iname
             LIMIT 20";
@@ -54,7 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['search'])) {
     $searchLike = "%{$search}%";
     $params[] = $searchLike;
     $params[] = $numericSearch;
-    $types .= "si";
+    $params[] = $searchLike;
+    $types .= "sis";
+    if ($extraSql !== '') {
+        $params[] = $searchLike;
+        $types .= 's';
+    }
     
     $stmt->bind_param($types, ...$params);
     $stmt->execute();

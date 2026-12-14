@@ -140,8 +140,12 @@
                                                 $docEditHref = 'items_start_balance.php';
                                             } elseif (!$isStockOpening && in_array($protybe_id, [3, 4, 10, 11, 13, 14, 18, 19], true) && Can::canVisit('sales.php?e=' . $pro_id)) {
                                                 $docEditHref = 'sales.php?e=' . $pro_id;
-                                            } elseif ($protybe_id === 9 && Can::canVisit('pos_barcode.php?edit=' . $pro_id)) {
-                                                $docEditHref = 'pos_barcode.php?edit=' . $pro_id;
+                                            } elseif ($protybe_id === 9) {
+                                                require_once __DIR__ . '/includes/pos_type.php';
+                                                $posEditPage = kody_pos_edit_page($rowstg['pos_type'] ?? 'barcode');
+                                                if (Can::canVisit($posEditPage . '?edit=' . $pro_id)) {
+                                                    $docEditHref = $posEditPage . '?edit=' . $pro_id;
+                                                }
                                             }
                                             $docViewHref = 'invoice_view.php?id=' . $pro_id;
                                             $rowProfit = (float) ($rowdet['profit'] ?? 0);

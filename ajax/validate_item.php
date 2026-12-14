@@ -4,6 +4,7 @@ error_reporting(0);
 ini_set('display_errors', 0);
 
 include('../includes/connect.php');
+require_once('../includes/item_unit_sync.php');
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -21,23 +22,7 @@ if (empty($value)) {
 }
 
 if ($field === 'barcode') {
-    // تحقق من جدول myitems
-    $sql1 = "SELECT id FROM myitems WHERE barcode = ? AND id != ? AND isdeleted = 0 LIMIT 1";
-    $stmt1 = $conn->prepare($sql1);
-    $stmt1->bind_param("si", $value, $exclude_id);
-    $stmt1->execute();
-    $result1 = $stmt1->get_result();
-    $existsInItems = $result1->num_rows > 0;
-    
-    // تحقق من جدول item_units
-    $sql2 = "SELECT iu.id FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.unit_barcode = ? AND iu.item_id != ? AND m.isdeleted = 0 AND COALESCE(iu.isdeleted, 0) = 0 LIMIT 1";
-    $stmt2 = $conn->prepare($sql2);
-    $stmt2->bind_param("si", $value, $exclude_id);
-    $stmt2->execute();
-    $result2 = $stmt2->get_result();
-    $existsInUnits = $result2->num_rows > 0;
-    
-    if ($existsInItems || $existsInUnits) {
+    if (kody_barcode_taken($conn, $value, $exclude_id)) {
         echo json_encode(['valid' => false, 'message' => 'الباركود مستخدم بالفعل لصنف آخر']);
     } else {
         echo json_encode(['valid' => true]);

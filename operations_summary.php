@@ -616,14 +616,17 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                             <?php } ?>
                                             
                                             <!-- زر التعديل -->
-                                            <?php if ((int) $tybe === InvoiceProcessor::INVOICE_TYPES['MANUFACTURING'] && Can::check('manufacturing.edit')) { ?>
+                                            <?php
+                                            require_once __DIR__ . '/includes/pos_type.php';
+                                            $posEditPage = kody_pos_edit_page($rowstg['pos_type'] ?? 'barcode');
+                                            if ((int) $tybe === InvoiceProcessor::INVOICE_TYPES['MANUFACTURING'] && Can::check('manufacturing.edit')) { ?>
                                             <a href="manufacturing.php?e=<?= (int) $rowop['id'] ?>" class="btn btn-sm btn-warning" title="تعديل">
                                                 <i class="fa fa-edit"></i>
                                             </a>
                                             <?php } elseif ((int) $tybe === InvoiceProcessor::INVOICE_TYPES['POS']
                                                 && Can::check(InvoiceProcessor::permissionFor((int) $tybe, 'edit'))
-                                                && Can::canVisit('pos_barcode.php?edit=' . (int) $rowop['id'])) { ?>
-                                            <a href="pos_barcode.php?edit=<?= (int) $rowop['id'] ?>" class="btn btn-sm btn-warning" title="تعديل">
+                                                && Can::canVisit($posEditPage . '?edit=' . (int) $rowop['id'])) { ?>
+                                            <a href="<?= htmlspecialchars($posEditPage, ENT_QUOTES, 'UTF-8') ?>?edit=<?= (int) $rowop['id'] ?>" class="btn btn-sm btn-warning" title="تعديل">
                                                 <i class="fa fa-edit"></i>
                                             </a>
                                             <?php } elseif (in_array($tybe, [3, 4, 10, 11, 13, 14, 18, 19]) && Can::check(InvoiceProcessor::permissionFor((int) $tybe, 'edit'))) { // مبيعات، مشتريات، مردودات، أمر بيع، عرض سعر، تحويل مخزني، باركود ?>

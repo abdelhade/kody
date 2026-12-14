@@ -850,13 +850,8 @@ if ($submit == 'print') {
     }
     $cashDesign = kody_receipt_design_load($rowstg ?? []);
     if (!empty($cashDesign['direct_print'])) {
-        $posPage = '../pos_barcode.php';
-        $posType = $rowstg['pos_type'] ?? 'barcode';
-        if ($posType === 'clothes') {
-            $posPage = '../pos_clothes.php';
-        } elseif ($posType === 'tables' || $posType === 'restaurant') {
-            $posPage = '../pos_tables.php';
-        }
+        require_once __DIR__ . '/../includes/pos_type.php';
+        $posPage = kody_pos_page_from_type($rowstg['pos_type'] ?? 'barcode', true);
         if (!empty($_SESSION['pos_back_page']) && strpos((string) $_SESSION['pos_back_page'], 'pos_') !== false) {
             $back = (string) $_SESSION['pos_back_page'];
             // لو referer كامل URL خده path فقط نسبياً
@@ -887,16 +882,18 @@ if ($submit == 'print') {
         error_log('Redirecting to POS page');
         
         // التحقق من طلب القفل بعد الحفظ
+        require_once __DIR__ . '/../includes/pos_type.php';
+        $posPage = kody_pos_page_from_request($rowstg['pos_type'] ?? 'barcode', true);
         if (isset($_POST['lock_after_save']) && $_POST['lock_after_save'] == '1') {
             error_log('Lock after save requested - redirecting to logout');
-            header("Location: ../pos_barcode.php?logout=1");
+            header('Location: ' . $posPage . '?logout=1');
         } else {
             if (isset($_POST['from_mobile']) && $_POST['from_mobile'] == '1') {
                 error_log('Redirecting to mobile POS');
                 header("Location: ../pos_mobile.php?r=" . time());
             } else {
-                error_log('Redirecting to POS barcode page');
-                header("Location: ../pos_barcode.php?r=" . time());
+                error_log('Redirecting to POS page');
+                header('Location: ' . $posPage . '?r=' . time());
             }
         }
     } else {
@@ -921,10 +918,14 @@ if ($submit == 'print') {
         exit;
     }
     // إعادة توجيه افتراضية حسب نوع الفاتورة
+    require_once __DIR__ . '/../includes/pos_type.php';
+    $posDefaultPage = (isset($_POST['from_mobile']) && $_POST['from_mobile'] == '1')
+        ? '../pos_mobile.php'
+        : kody_pos_page_from_request($rowstg['pos_type'] ?? 'barcode', true);
     $redirects = [
         InvoiceProcessor::INVOICE_TYPES['PURCHASE'] => '../sales.php?q=purchase',
         InvoiceProcessor::INVOICE_TYPES['SALES'] => '../sales.php?q=sale',
-        InvoiceProcessor::INVOICE_TYPES['POS'] => (isset($_POST['from_mobile']) && $_POST['from_mobile'] == '1') ? '../pos_mobile.php' : '../pos_barcode.php',
+        InvoiceProcessor::INVOICE_TYPES['POS'] => $posDefaultPage,
         InvoiceProcessor::INVOICE_TYPES['PURCHASE_RETURN'] => '../sales.php?q=resale',
         InvoiceProcessor::INVOICE_TYPES['SALES_RETURN'] => '../sales.php?q=rebuy',
         InvoiceProcessor::INVOICE_TYPES['STORE_TRANSFER'] => '../sales.php?q=store_transfer',

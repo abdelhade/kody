@@ -1,5 +1,6 @@
 <?php
 include('../includes/connect.php');
+require_once('../includes/item_unit_sync.php');
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -35,17 +36,12 @@ try {
     $new_code = $row_code['max_code'] ? intval($row_code['max_code']) + 1 : 1;
 
     // تحقق من تكرار الباركود
-    $s = $conn->prepare("SELECT id FROM myitems WHERE barcode = ? LIMIT 1");
-    $s->bind_param('s', $barcode);
-    $s->execute();
-    if ($s->get_result()->num_rows > 0) throw new Exception('الباركود مستخدم مسبقاً');
-    $s->close();
-
-    $s2 = $conn->prepare("SELECT item_id FROM item_units WHERE unit_barcode = ? LIMIT 1");
-    $s2->bind_param('s', $unit_barcode);
-    $s2->execute();
-    if ($s2->get_result()->num_rows > 0) throw new Exception('باركود الوحدة مستخدم مسبقاً');
-    $s2->close();
+    if (kody_barcode_taken($conn, $barcode)) {
+        throw new Exception('الباركود مستخدم مسبقاً');
+    }
+    if ($unit_barcode !== $barcode && kody_barcode_taken($conn, $unit_barcode)) {
+        throw new Exception('باركود الوحدة مستخدم مسبقاً');
+    }
 
     // تحقق من أعمدة myitems الموجودة
     $cols = [];

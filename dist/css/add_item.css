@@ -1,7 +1,7 @@
 /* add_item.php — compact vertical + horizontal */
 
 .add-item-page .item-page-wrap {
-    max-width: 920px;
+    max-width: 980px;
     width: 100%;
     margin-left: auto;
     margin-right: auto;
@@ -170,21 +170,65 @@
 .add-item-page .units-table-wrap {
     max-height: 260px;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: auto;
 }
 
 .add-item-page .units-table {
     table-layout: fixed;
     width: 100%;
+    min-width: 860px;
     margin-bottom: 0;
     font-size: 1rem;
 }
 
-.add-item-page .units-table col.c-unit { width: 14%; }
-.add-item-page .units-table col.c-val  { width: 8%; }
-.add-item-page .units-table col.c-bc   { width: 13%; }
-.add-item-page .units-table col.c-price { width: 12%; }
+.add-item-page .units-table col.c-unit { width: 12%; }
+.add-item-page .units-table col.c-val  { width: 7%; }
+.add-item-page .units-table col.c-bc   { width: 26%; }
+.add-item-page .units-table col.c-price { width: 10%; }
 .add-item-page .units-table col.c-del  { width: 4%; }
+
+.add-item-page .unit-bc-cell {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.add-item-page .unit-bc-cell .unit-barcode-input {
+    flex: 1 1 auto;
+    min-width: 9.5rem;
+    direction: ltr;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.add-item-page .unit-extra-bc-btn {
+    flex: 0 0 auto;
+    height: calc(1.45em + 0.35rem + 2px);
+    padding: 0 5px;
+    line-height: 1;
+    position: relative;
+}
+
+.add-item-page .unit-extra-bc-btn.has-extras {
+    color: #2563eb;
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+
+.add-item-page .unit-extra-bc-count {
+    display: inline-block;
+    min-width: 1rem;
+    margin-right: 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.add-item-page .unit-extra-bc-list .list-group-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.35rem 0.15rem;
+}
 
 .add-item-page .units-table thead th {
     position: sticky;
@@ -207,6 +251,10 @@
     vertical-align: middle;
     padding: 0.1rem 0.08rem;
     overflow: hidden;
+}
+
+.add-item-page .units-table td:nth-child(3) {
+    overflow: visible;
 }
 
 .add-item-page .units-table input.form-control-sm,

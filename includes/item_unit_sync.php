@@ -161,7 +161,74 @@ function kody_sync_item_units(mysqli $conn, int $itemId, array $rows): void
 }
 
 /**
- * الباركود مستخدم لصنف نشط أو لوحدة تابعة لصنف نشط.
+ * جدول الباركودات الزيادة جاهز بعد تحديث القاعدة.
+ */
+function kody_barcodes_unit_ready(mysqli $conn): bool
+{
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
+
+    $table = $conn->query("SHOW TABLES LIKE 'barcodes'");
+    if (!$table || $table->num_rows === 0) {
+        $ready = false;
+        return false;
+    }
+
+    $col = $conn->query("SHOW COLUMNS FROM barcodes LIKE 'item_unit_id'");
+    $ready = $col && $col->num_rows > 0;
+    return $ready;
+}
+
+/**
+ * شرط مطابقة باركود الوحدة أو باركود زيادة تابع لها.
+ * عند جاهزية الجدول الاستعلام المعدّ بياخد الباركود مرتين.
+ */
+function kody_unit_barcode_eq_sql(mysqli $conn, string $alias = 'iu'): string
+{
+    $alias = preg_replace('/[^a-zA-Z0-9_]/', '', $alias) ?: 'iu';
+    if (!kody_barcodes_unit_ready($conn)) {
+        return $alias . '.unit_barcode = ?';
+    }
+
+    return '(' . $alias . '.unit_barcode = ? OR EXISTS (
+        SELECT 1 FROM barcodes xb
+        WHERE xb.barcode = ?
+          AND COALESCE(xb.isdeleted, 0) = 0
+          AND (
+            xb.item_unit_id = ' . $alias . '.id
+            OR (xb.item_unit_id = 0 AND xb.item_id = ' . $alias . '.item_id AND ABS(' . $alias . '.u_val - 1) < 0.0001)
+          )
+    ))';
+}
+
+function kody_unit_barcode_eq_sql_escaped(mysqli $conn, string $escaped, string $alias = 'iu'): string
+{
+    $alias = preg_replace('/[^a-zA-Z0-9_]/', '', $alias) ?: 'iu';
+    $sql = $alias . ".unit_barcode = '" . $escaped . "'";
+    if (!kody_barcodes_unit_ready($conn)) {
+        return $sql;
+    }
+
+    return '(' . $sql . " OR EXISTS (
+        SELECT 1 FROM barcodes xb
+        WHERE xb.barcode = '" . $escaped . "'
+          AND COALESCE(xb.isdeleted, 0) = 0
+          AND (
+            xb.item_unit_id = " . $alias . ".id
+            OR (xb.item_unit_id = 0 AND xb.item_id = " . $alias . ".item_id AND ABS(" . $alias . ".u_val - 1) < 0.0001)
+          )
+    ))";
+}
+
+function kody_unit_barcode_bind_count(mysqli $conn): int
+{
+    return kody_barcodes_unit_ready($conn) ? 2 : 1;
+}
+
+/**
+ * الباركود مستخدم لصنف نشط أو لوحدة تابعة لصنف نشط أو كباركود زيادة.
  */
 function kody_barcode_taken(mysqli $conn, string $barcode, int $excludeItemId = 0): bool
 {
@@ -192,15 +259,39 @@ function kody_barcode_taken(mysqli $conn, string $barcode, int $excludeItemId = 
     $stmt->store_result();
     $hit = $stmt->num_rows > 0;
     $stmt->close();
+    if ($hit) {
+        return true;
+    }
+
+    if (!kody_barcodes_unit_ready($conn)) {
+        return false;
+    }
+
+    $stmt = $conn->prepare(
+        'SELECT xb.id
+         FROM barcodes xb
+         INNER JOIN myitems m ON m.id = xb.item_id
+         WHERE xb.barcode = ? AND xb.item_id <> ? AND m.isdeleted = 0 AND COALESCE(xb.isdeleted, 0) = 0
+         LIMIT 1'
+    );
+    $stmt->bind_param('si', $barcode, $excludeItemId);
+    $stmt->execute();
+    $stmt->store_result();
+    $hit = $stmt->num_rows > 0;
+    $stmt->close();
 
     return $hit;
 }
 
 function kody_next_barcode(mysqli $conn): string
 {
+    $extraMax = kody_barcodes_unit_ready($conn)
+        ? "COALESCE((SELECT MAX(CAST(xb.barcode AS UNSIGNED)) FROM barcodes xb INNER JOIN myitems m ON m.id = xb.item_id WHERE xb.barcode REGEXP '^[0-9]+$' AND m.isdeleted = 0 AND COALESCE(xb.isdeleted, 0) = 0), 0)"
+        : '0';
     $sql = "SELECT GREATEST(
                 COALESCE((SELECT MAX(CAST(barcode AS UNSIGNED)) FROM myitems WHERE barcode REGEXP '^[0-9]+$' AND isdeleted = 0), 0),
-                COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.unit_barcode REGEXP '^[0-9]+$' AND m.isdeleted = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0)
+                COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.unit_barcode REGEXP '^[0-9]+$' AND m.isdeleted = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0),
+                {$extraMax}
             ) AS max_barcode";
     $row = $conn->query($sql);
     $max = 0;
@@ -376,4 +467,248 @@ function kody_make_unit_barcode(mysqli $conn, string $seed, int $index, array $r
     }
 
     throw new RuntimeException('duplicate_barcode');
+}
+
+/**
+ * @param mixed $raw
+ * @return list<string>
+ */
+function kody_decode_extra_barcodes($raw): array
+{
+    if (is_array($raw)) {
+        $list = $raw;
+    } else {
+        $decoded = json_decode((string) $raw, true);
+        $list = is_array($decoded) ? $decoded : [];
+    }
+
+    $out = [];
+    foreach ($list as $bc) {
+        if (is_array($bc)) {
+            continue;
+        }
+        $bc = trim((string) $bc);
+        if ($bc !== '') {
+            $out[] = $bc;
+        }
+    }
+    return $out;
+}
+
+/**
+ * @return array<int, list<string>>
+ */
+function kody_load_item_extra_barcodes(mysqli $conn, int $itemId): array
+{
+    $out = [];
+    if ($itemId < 1 || !kody_barcodes_unit_ready($conn)) {
+        return $out;
+    }
+
+    $stmt = $conn->prepare(
+        'SELECT item_unit_id, barcode
+         FROM barcodes
+         WHERE item_id = ? AND COALESCE(isdeleted, 0) = 0
+         ORDER BY id'
+    );
+    $stmt->bind_param('i', $itemId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $unitId = (int) $row['item_unit_id'];
+        $bc = trim((string) $row['barcode']);
+        if ($bc === '') {
+            continue;
+        }
+        $out[$unitId][] = $bc;
+    }
+    $stmt->close();
+
+    return $out;
+}
+
+/**
+ * @param list<int> $itemIds
+ * @return array<int, list<string>>
+ */
+function kody_load_extras_for_items(mysqli $conn, array $itemIds): array
+{
+    $out = [];
+    if ($itemIds === [] || !kody_barcodes_unit_ready($conn)) {
+        return $out;
+    }
+
+    $ids = [];
+    foreach ($itemIds as $id) {
+        $id = (int) $id;
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+    if ($ids === []) {
+        return $out;
+    }
+
+    $in = implode(',', $ids);
+    $res = $conn->query(
+        "SELECT item_id, item_unit_id, barcode
+         FROM barcodes
+         WHERE item_id IN ($in) AND COALESCE(isdeleted, 0) = 0
+         ORDER BY id"
+    );
+    if (!$res) {
+        return $out;
+    }
+    while ($row = $res->fetch_assoc()) {
+        $bc = trim((string) $row['barcode']);
+        if ($bc === '') {
+            continue;
+        }
+        $unitId = (int) $row['item_unit_id'];
+        if ($unitId < 1) {
+            continue;
+        }
+        $out[$unitId][] = $bc;
+    }
+
+    return $out;
+}
+
+/**
+ * @param array<int, array<string, mixed>> $rows
+ * @return array<int, array<string, mixed>>
+ */
+function kody_prepare_extra_barcodes(mysqli $conn, string $itemBarcode, array $rows, int $excludeItemId = 0): array
+{
+    $hasAny = false;
+    foreach ($rows as $row) {
+        if (!empty($row['extra_barcodes'])) {
+            $hasAny = true;
+            break;
+        }
+    }
+    if (!$hasAny) {
+        foreach ($rows as $i => $row) {
+            $rows[$i]['extra_barcodes'] = [];
+        }
+        return $rows;
+    }
+
+    if (!kody_barcodes_unit_ready($conn)) {
+        throw new RuntimeException('save_failed');
+    }
+
+    $reserved = [];
+    $itemBarcode = trim($itemBarcode);
+    if ($itemBarcode !== '') {
+        $reserved[$itemBarcode] = true;
+    }
+    foreach ($rows as $row) {
+        $bc = trim((string) ($row['barcode'] ?? ''));
+        if ($bc !== '') {
+            $reserved[$bc] = true;
+        }
+    }
+
+    foreach ($rows as $i => $row) {
+        $clean = [];
+        foreach (kody_decode_extra_barcodes($row['extra_barcodes'] ?? []) as $bc) {
+            if (strlen($bc) > 20) {
+                throw new RuntimeException('barcode_length');
+            }
+            if (isset($reserved[$bc])) {
+                throw new RuntimeException('duplicate_barcode');
+            }
+            if (kody_barcode_taken($conn, $bc, $excludeItemId)) {
+                throw new RuntimeException('duplicate_barcode');
+            }
+            $reserved[$bc] = true;
+            $clean[] = $bc;
+        }
+        $rows[$i]['extra_barcodes'] = $clean;
+    }
+
+    return $rows;
+}
+
+function kody_release_stale_extra_barcode(mysqli $conn, string $barcode): void
+{
+    if (!kody_barcodes_unit_ready($conn) || $barcode === '') {
+        return;
+    }
+
+    $stmt = $conn->prepare(
+        'DELETE xb FROM barcodes xb
+         LEFT JOIN myitems m ON m.id = xb.item_id
+         WHERE xb.barcode = ?
+           AND (m.id IS NULL OR m.isdeleted = 1 OR COALESCE(xb.isdeleted, 0) = 1)'
+    );
+    $stmt->bind_param('s', $barcode);
+    $stmt->execute();
+    $stmt->close();
+}
+
+/**
+ * يحفظ باركودات الزيادة بعد مزامنة الوحدات.
+ *
+ * @param array<int, array<string, mixed>> $rows
+ */
+function kody_sync_item_extra_barcodes(mysqli $conn, int $itemId, array $rows): void
+{
+    if ($itemId < 1) {
+        throw new RuntimeException('save_failed');
+    }
+
+    $hasAny = false;
+    foreach ($rows as $row) {
+        if (!empty($row['extra_barcodes'])) {
+            $hasAny = true;
+            break;
+        }
+    }
+
+    if (!kody_barcodes_unit_ready($conn)) {
+        if ($hasAny) {
+            throw new RuntimeException('save_failed');
+        }
+        return;
+    }
+
+    $unitMap = [];
+    $load = $conn->prepare('SELECT id, unit_id FROM item_units WHERE item_id = ?');
+    $load->bind_param('i', $itemId);
+    $load->execute();
+    $loaded = $load->get_result();
+    while ($r = $loaded->fetch_assoc()) {
+        $unitMap[(int) $r['unit_id']] = (int) $r['id'];
+    }
+    $load->close();
+
+    $delItem = $conn->prepare('DELETE FROM barcodes WHERE item_id = ?');
+    $delItem->bind_param('i', $itemId);
+    $delItem->execute();
+    $delItem->close();
+
+    $ins = $conn->prepare(
+        'INSERT INTO barcodes (item_id, item_unit_id, barcode, isdeleted) VALUES (?, ?, ?, 0)'
+    );
+
+    try {
+        foreach ($rows as $row) {
+            $unitId = (int) ($row['unit_id'] ?? 0);
+            $iuId = $unitMap[$unitId] ?? 0;
+            if ($iuId < 1) {
+                throw new RuntimeException('save_failed');
+            }
+            foreach (kody_decode_extra_barcodes($row['extra_barcodes'] ?? []) as $bc) {
+                kody_release_stale_extra_barcode($conn, $bc);
+                $ins->bind_param('iis', $itemId, $iuId, $bc);
+                if (!$ins->execute()) {
+                    throw new RuntimeException('duplicate_barcode');
+                }
+            }
+        }
+    } finally {
+        $ins->close();
+    }
 }

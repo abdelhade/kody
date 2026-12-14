@@ -3,6 +3,7 @@
 ob_start();
 
 include('../includes/connect.php');
+require_once('../includes/item_unit_sync.php');
 
 // مسح أي output buffer
 ob_end_clean();
@@ -39,7 +40,10 @@ try {
         if (empty($name_where)) $name_where = "1=1";
 
         $query = "SELECT id, iname as name, price1, price2, price3, market_price, price1 as price, barcode, $balance_subquery as balance FROM myitems 
-                  WHERE (($name_where) OR barcode LIKE '%$s%' OR id = '$s') 
+                  WHERE (($name_where) OR barcode LIKE '%$s%' OR id = '$s'
+                    OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = myitems.id AND iu.unit_barcode LIKE '%$s%')"
+                    . (kody_barcodes_unit_ready($conn) ? " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = myitems.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode LIKE '%$s%')" : '')
+                    . ")
                   AND isdeleted = 0 
                   $category_cond
                   ORDER BY iname LIMIT 100";

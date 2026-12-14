@@ -1,5 +1,6 @@
 <?php include('includes/header.php') ?>
 <?php
+require_once __DIR__ . '/includes/item_unit_sync.php';
 $isEdit = isset($_GET['edit']);
 $editId = $isEdit ? (int) $_GET['edit'] : 0;
 if ($isEdit && $editId < 1) {
@@ -133,7 +134,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                     } elseif ($err === 'no_base_unit') {
                         echo 'يجب أن يحتوي الصنف على وحدة أساسية واحدة بمعامل 1.';
                     } elseif ($err === 'barcode_length') {
-                        echo 'باركود الصنف حتى 25 حرفاً، وباركود الوحدة حتى 20 حرفاً.';
+                        echo 'باركود الصنف حتى 25 حرفاً، وباركود الوحدة والباركود الزيادة حتى 20 حرفاً.';
                     } elseif ($err === 'unit_in_use') {
                         echo 'لا يمكن حذف هذه الوحدة أو تغيير معاملها لأنها مستخدمة في فواتير.';
                     } elseif ($err === 'import_type') {
@@ -189,6 +190,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                 }
 
                 $itemUnitRows = [];
+                $extraByUnit = $isEdit ? kody_load_item_extra_barcodes($conn, $editId) : [];
                 if (!$isEdit) {
                     $itemUnitRows[] = [
                         'id' => 0,
@@ -203,8 +205,9 @@ if (isset($rowstg) && is_array($rowstg)) {
                 } else {
                     $resunt = $conn->query('SELECT * FROM item_units WHERE item_id = ' . $editId . ' ORDER BY id');
                     while ($rowunt = $resunt->fetch_assoc()) {
+                        $unitRowId = (int) $rowunt['id'];
                         $itemUnitRows[] = [
-                            'id' => (int) $rowunt['id'],
+                            'id' => $unitRowId,
                             'unit_id' => (int) $rowunt['unit_id'],
                             'u_val' => (string) $rowunt['u_val'],
                             'unit_barcode' => (string) $rowunt['unit_barcode'],
@@ -212,6 +215,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                             'price1' => (string) $rowunt['price1'],
                             'price2' => (string) $rowunt['price2'],
                             'market_price' => (string) $rowunt['price3'],
+                            'extra_barcodes' => $extraByUnit[$unitRowId] ?? [],
                         ];
                     }
                 }
@@ -338,9 +342,22 @@ if (isset($rowstg) && is_array($rowstg)) {
                                                    <?= $isBaseUnit ? 'readonly' : '' ?>>
                                         </td>
                                         <td>
-                                            <input class="form-control form-control-sm unit-barcode-input" type="text" name="unit_barcode[]" maxlength="20"
-                                                   value="<?= htmlspecialchars($unitRow['unit_barcode'], ENT_QUOTES, 'UTF-8') ?>"
-                                                   data-id="<?= $isEdit ? $editId : 0 ?>">
+                                            <?php
+                                            $extraList = is_array($unitRow['extra_barcodes'] ?? null) ? $unitRow['extra_barcodes'] : [];
+                                            $extraJson = htmlspecialchars(json_encode(array_values($extraList), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                                            $extraCount = count($extraList);
+                                            $extraLabel = $extraCount > 0 ? ('باركودات زيادة للوحدة (' . $extraCount . ')') : 'باركودات زيادة للوحدة';
+                                            ?>
+                                            <div class="unit-bc-cell">
+                                                <input class="form-control form-control-sm unit-barcode-input" type="text" name="unit_barcode[]" maxlength="20"
+                                                       dir="ltr" value="<?= htmlspecialchars($unitRow['unit_barcode'], ENT_QUOTES, 'UTF-8') ?>"
+                                                       data-id="<?= $isEdit ? $editId : 0 ?>">
+                                                <button type="button" class="btn btn-xs btn-outline-secondary unit-extra-bc-btn<?= $extraCount > 0 ? ' has-extras' : '' ?>" title="<?= htmlspecialchars($extraLabel, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars($extraLabel, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <i class="fas fa-barcode"></i>
+                                                    <span class="unit-extra-bc-count<?= $extraCount > 0 ? '' : ' d-none' ?>"><?= $extraCount ?></span>
+                                                </button>
+                                            </div>
+                                            <input type="hidden" name="unit_extra_barcodes[]" class="unit-extra-barcodes" value="<?= $extraJson ?>">
                                             <small class="text-danger d-none unit-barcode-error" style="font-size:0.85rem;">مستخدم</small>
                                         </td>
                                         <td><input type="number" name="cost_price[]" class="form-control form-control-sm" value="<?= htmlspecialchars($unitRow['cost_price'], ENT_QUOTES, 'UTF-8') ?>" step="0.001" min="0"></td>
@@ -388,6 +405,37 @@ if (isset($rowstg) && is_array($rowstg)) {
                 </div>
 
                 </form>
+
+                <div class="modal fade" id="unitExtraBarcodesModal" tabindex="-1" role="dialog" aria-labelledby="unitExtraBarcodesModalTitle" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered" role="document">
+                        <div class="modal-content">
+                            <div class="modal-header py-2">
+                                <h5 class="modal-title" id="unitExtraBarcodesModalTitle">باركودات زيادة للوحدة</h5>
+                                <button type="button" class="close" data-dismiss="modal" aria-label="إغلاق">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
+                            <div class="modal-body py-3">
+                                <p class="mb-2 small text-muted" id="unitExtraBarcodesUnitName"></p>
+                                <div class="input-group input-group-sm mb-2">
+                                    <input type="text" class="form-control" id="unitExtraBarcodeInput" maxlength="20" placeholder="باركود زيادة" autocomplete="off">
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-primary" id="unitExtraBarcodeAdd">إضافة</button>
+                                    </div>
+                                </div>
+                                <small class="text-danger d-none" id="unitExtraBarcodeError"></small>
+                                <ul class="list-group list-group-flush unit-extra-bc-list" id="unitExtraBarcodesList"></ul>
+                                <small class="text-muted d-block mt-2">الحفظ النهائي يتم مع حفظ الصنف.</small>
+                            </div>
+                            <div class="modal-footer py-2">
+                                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">إلغاء</button>
+                                <button type="button" class="btn btn-primary btn-sm" id="unitExtraBarcodesSave">
+                                    <i class="fas fa-save ml-1"></i> حفظ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
                 <?php if (!$isEdit): ?>
                 <div class="modal fade" id="importItemsModal" tabindex="-1" role="dialog" aria-labelledby="importItemsModalLabel" aria-hidden="true">

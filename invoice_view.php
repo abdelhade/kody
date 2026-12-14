@@ -275,14 +275,20 @@ if ($isStockOpeningDoc && Can::canVisit('items_start_balance.php')) {
         'icon' => 'fa-edit',
     ];
 } elseif ($tybe === InvoiceProcessor::INVOICE_TYPES['POS']
-    && Can::check(InvoiceProcessor::permissionFor($tybe, 'edit'))
-    && Can::canVisit('pos_barcode.php?edit=' . $id)) {
-    $headerActions[] = [
-        'label' => 'تعديل',
-        'url' => 'pos_barcode.php?edit=' . $id,
-        'class' => 'k-btn-secondary',
-        'icon' => 'fa-edit',
-    ];
+    && Can::check(InvoiceProcessor::permissionFor($tybe, 'edit'))) {
+    require_once __DIR__ . '/includes/pos_type.php';
+    $posEditPage = kody_pos_edit_page($rowstg['pos_type'] ?? 'barcode');
+    if (!Can::canVisit($posEditPage . '?edit=' . $id)) {
+        $posEditPage = '';
+    }
+    if ($posEditPage !== '') {
+        $headerActions[] = [
+            'label' => 'تعديل',
+            'url' => $posEditPage . '?edit=' . $id,
+            'class' => 'k-btn-secondary',
+            'icon' => 'fa-edit',
+        ];
+    }
 } elseif (!$isStockOpeningDoc
     && in_array($tybe, [3, 4, 10, 11, 13, 14, 18, 19], true)
     && Can::check(InvoiceProcessor::permissionFor($tybe, 'edit'))

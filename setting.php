@@ -337,6 +337,7 @@ endif;
                           <select class="form-control" id="pos_type" name="pos_type">
                             <option value="barcode" <?= (($rowstg['pos_type'] ?? 'barcode') === 'barcode') ? 'selected' : '' ?>>POS عادي (باركود)</option>
                             <option value="clothes" <?= (($rowstg['pos_type'] ?? 'barcode') === 'clothes') ? 'selected' : '' ?>>POS ملابس</option>
+                            <option value="market" <?= (($rowstg['pos_type'] ?? 'barcode') === 'market' || ($rowstg['pos_type'] ?? '') === 'supermarket') ? 'selected' : '' ?>>POS ماركت</option>
                           </select>
                         </div>
                       </div>

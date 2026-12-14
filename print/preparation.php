@@ -133,8 +133,9 @@ $auto_close = (empty($_GET['no_auto']))
 $has_group_filter = array_key_exists('group', $_GET);
 $filter_group = $has_group_filter ? (int) $_GET['group'] : -1;
 
+require_once __DIR__ . '/../includes/pos_type.php';
 $pos_type = $rowstg['pos_type'] ?? 'barcode';
-$pos_back = ($pos_type === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+$pos_back = kody_pos_page_from_type($pos_type, true);
 if (!empty($_SESSION['pos_back_page'])) {
     $back_page = $_SESSION['pos_back_page'];
 } else {

@@ -30,6 +30,7 @@ function kody_add_item_fail(string $code): void
             'duplicate_unit' => 'لا يمكن تكرار نفس الوحدة أو نفس المعامل.',
             'invalid_unit' => 'بيانات الوحدة غير صالحة. اختر وحدة ومعاملاً أكبر من صفر.',
             'no_base_unit' => 'يجب وجود وحدة أساسية بمعامل 1.',
+            'barcode_length' => 'باركود الصنف حتى 25 حرفاً، وباركود الوحدة حتى 20 حرفاً.',
         ];
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode([
@@ -62,6 +63,7 @@ foreach ($postedUnits as $index => $unitId) {
         'unit_id' => (int) $unitId,
         'u_val' => $_POST['u_val'][$index] ?? 1,
         'barcode' => trim((string) ($_POST['unit_barcode'][$index] ?? '')),
+        'extra_barcodes' => kody_decode_extra_barcodes($_POST['unit_extra_barcodes'][$index] ?? '[]'),
         'cost' => (float) ($_POST['cost_price'][$index] ?? 0),
         'price1' => (float) ($_POST['price1'][$index] ?? 0),
         'price2' => (float) ($_POST['price2'][$index] ?? 0),
@@ -71,6 +73,7 @@ foreach ($postedUnits as $index => $unitId) {
 
 try {
     $unitRows = kody_prepare_unit_barcodes($conn, $barcode, $unitRows, 0);
+    $unitRows = kody_prepare_extra_barcodes($conn, $barcode, $unitRows, 0);
 } catch (RuntimeException $e) {
     $code = $e->getMessage();
     $allowed = ['duplicate_barcode', 'no_base_unit', 'barcode_length'];
@@ -166,6 +169,7 @@ try {
     $stmt->close();
 
     kody_sync_item_units($conn, $itemId, $unitRows);
+    kody_sync_item_extra_barcodes($conn, $itemId, $unitRows);
 
     $imgStmt = $conn->prepare('INSERT INTO imgs (iname, itemid) VALUES (?, ?)');
     foreach ($imageFiles as $image) {

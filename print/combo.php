@@ -47,8 +47,9 @@ if ($print_jobs === 'prep') {
 }
 
 $tybe = (int) ($rowfat['pro_tybe'] ?? 0);
+require_once __DIR__ . '/../includes/pos_type.php';
 $pos_type = $rowstg['pos_type'] ?? 'barcode';
-$pos_back = ($pos_type === 'clothes') ? '../pos_clothes.php' : '../pos_barcode.php';
+$pos_back = kody_pos_page_from_type($pos_type, true);
 $type_map = [
     3 => '../sales.php?q=sale',
     4 => '../sales.php?q=purchase',
