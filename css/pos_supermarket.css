@@ -136,13 +136,13 @@ body.supermarket-theme #posForm .row,
 
 .qty-frac-btn {
     flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.8rem;
+    font-size: 1.15rem;
     line-height: 1;
 }
 
@@ -150,11 +150,11 @@ body.supermarket-theme #posForm .row,
     position: fixed;
     z-index: 2000;
     display: flex;
-    gap: 4px;
-    padding: 6px;
+    gap: 8px;
+    padding: 10px;
     background: #fff;
     border: 1px solid #d0d7de;
-    border-radius: 8px;
+    border-radius: 10px;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
 }
 
@@ -163,13 +163,15 @@ body.supermarket-theme #posForm .row,
 }
 
 .qty-frac-menu .qty-frac {
-    min-width: 36px;
+    min-width: 52px;
+    min-height: 48px;
     border: 1px solid #0d6efd;
     background: #f8fbff;
     color: #0d6efd;
-    border-radius: 6px;
+    border-radius: 8px;
     font-weight: 700;
-    padding: 0.2rem 0.35rem;
+    font-size: 1.15rem;
+    padding: 0.45rem 0.65rem;
 }
 
 .qty-frac-menu .qty-frac:hover {
@@ -186,6 +188,30 @@ body.supermarket-theme #posForm .row,
 
 .supermarket-cashier-card .card-body {
     min-height: 0;
+}
+
+.cashier-touch-search {
+    max-width: 140px;
+    flex: 1 1 auto;
+}
+
+.cashier-touch-search .input-group-text {
+    font-size: 0.7rem;
+    background: rgba(255, 255, 255, 0.9);
+    border: none;
+    color: #0d6efd;
+}
+
+.cashier-touch-search .form-control {
+    font-size: 0.75rem;
+    padding-top: 0.1rem;
+    padding-bottom: 0.1rem;
+    min-height: 1.45rem;
+    border: none;
+}
+
+.cashier-touch-btn.is-hidden {
+    display: none !important;
 }
 
 .cashier-touch-grid {

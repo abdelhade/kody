@@ -10,11 +10,13 @@ class InvoiceDetails extends InvoiceElementBase
 {
     private $items = [];
     private $existingDetails = [];
+    private $units = [];
 
     public function __construct($invoiceType, $isEditMode = false, $data = null, $conn = null)
     {
         parent::__construct($invoiceType, $isEditMode, $data, $conn);
         $this->loadItems();
+        $this->loadUnits();
         if ($this->isEditMode) {
             $this->loadExistingDetails();
         }
@@ -29,6 +31,30 @@ class InvoiceDetails extends InvoiceElementBase
         // Items are now loaded via AJAX on-demand
         $this->items = [];
         return;
+    }
+
+    /**
+     * تحميل الوحدات لاقتراح الصنف الجديد من الباركود
+     */
+    private function loadUnits()
+    {
+        $this->units = [];
+        if (!$this->conn) {
+            return;
+        }
+        try {
+            $result = $this->conn->query('SELECT id, uname FROM myunits ORDER BY id ASC');
+            if ($result) {
+                while ($row = $result->fetch_assoc()) {
+                    $this->units[] = [
+                        'id' => (int) $row['id'],
+                        'uname' => (string) $row['uname'],
+                    ];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Error loading units for InvoiceDetails: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -202,6 +228,7 @@ class InvoiceDetails extends InvoiceElementBase
 window.SHOW_PROFIT_COLS = <?php echo $showProfit ? 'true' : 'false'; ?>;
 window.BARCODE_PRINT_MODE = <?php echo $isBarcodePrint ? 'true' : 'false'; ?>;
 window.INVOICE_AUTO_NEW_ITEM = <?php echo Can::check('items.auto_invoice') ? 'true' : 'false'; ?>;
+window.INVOICE_UNITS = <?php echo json_encode($this->units, JSON_UNESCAPED_UNICODE); ?>;
 
 window.currentInvoicePriceList = function() {
     return parseInt($('#invoicePriceList').val(), 10) || 1;
@@ -570,10 +597,118 @@ $(document).ready(function() {
         });
     }
 
-    function autoCreateItemFromBarcode(barcode, done) {
-        barcode = String(barcode || '').trim();
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function buildUnitOptionsHtml(selectedId) {
+        const units = Array.isArray(window.INVOICE_UNITS) ? window.INVOICE_UNITS : [];
+        if (!units.length) {
+            return '<option value="">لا توجد وحدات</option>';
+        }
+        const sel = parseInt(selectedId, 10) || parseInt(units[0].id, 10) || 0;
+        return units.map(function(u) {
+            const id = parseInt(u.id, 10) || 0;
+            const selected = id === sel ? ' selected' : '';
+            return '<option value="' + id + '"' + selected + '>' + escapeHtml(u.uname) + '</option>';
+        }).join('');
+    }
+
+    /**
+     * اقتراح إنشاء صنف جديد: اسم + وحدة (بعد باركود غير موجود أو بحث بلا نتائج)
+     */
+    function promptNewItemSuggestion(opts, done) {
+        opts = opts || {};
+        const barcode = String(opts.barcode || '').trim();
+        const suggestedName = String(opts.iname || '').trim();
+
         if (!barcode || !window.INVOICE_AUTO_NEW_ITEM) {
             if (typeof done === 'function') done(null);
+            return;
+        }
+
+        if (typeof Swal === 'undefined') {
+            // بدون SweetAlert: إنشاء مباشر بالاسم المقترح وأول وحدة
+            const units = Array.isArray(window.INVOICE_UNITS) ? window.INVOICE_UNITS : [];
+            const unitId = units.length ? units[0].id : 0;
+            const iname = suggestedName || barcode;
+            autoCreateItemFromBarcode(barcode, done, { iname: iname, unit_id: unitId });
+            return;
+        }
+
+        Swal.fire({
+            title: 'صنف غير موجود',
+            html:
+                '<p style="margin:0 0 12px;color:#64748b;font-size:14px;">الباركود <b dir="ltr">' + escapeHtml(barcode) + '</b> غير مسجل.<br>أدخل اسم الصنف والوحدة لإنشائه.</p>' +
+                '<label style="display:block;text-align:right;font-size:13px;margin-bottom:4px;">اسم الصنف</label>' +
+                '<input id="swalNewItemName" class="swal2-input" style="margin:0 0 12px;width:100%;" placeholder="اسم الصنف" value="' + escapeHtml(suggestedName) + '">' +
+                '<label style="display:block;text-align:right;font-size:13px;margin-bottom:4px;">الوحدة</label>' +
+                '<select id="swalNewItemUnit" class="swal2-select" style="margin:0;width:100%;display:block;">' + buildUnitOptionsHtml() + '</select>',
+            showCancelButton: true,
+            confirmButtonText: 'إنشاء وإضافة',
+            cancelButtonText: 'إلغاء',
+            focusConfirm: false,
+            allowOutsideClick: false,
+            preConfirm: function() {
+                const nameEl = document.getElementById('swalNewItemName');
+                const unitEl = document.getElementById('swalNewItemUnit');
+                const iname = nameEl ? nameEl.value.trim() : '';
+                const unitId = unitEl ? parseInt(unitEl.value, 10) || 0 : 0;
+                if (!iname) {
+                    Swal.showValidationMessage('اسم الصنف مطلوب');
+                    return false;
+                }
+                if (!unitId) {
+                    Swal.showValidationMessage('اختر الوحدة');
+                    return false;
+                }
+                return { iname: iname, unit_id: unitId };
+            },
+            onOpen: function() {
+                const nameEl = document.getElementById('swalNewItemName');
+                if (nameEl) {
+                    nameEl.focus();
+                    nameEl.select();
+                }
+            },
+            didOpen: function() {
+                const nameEl = document.getElementById('swalNewItemName');
+                if (nameEl) {
+                    nameEl.focus();
+                    nameEl.select();
+                }
+            }
+        }).then(function(result) {
+            // v8: result.value من preConfirm؛ v9+: isConfirmed + value
+            const data = (result && result.value && typeof result.value === 'object' && result.value.iname)
+                ? result.value
+                : null;
+            if (!data) {
+                if (typeof done === 'function') done(null);
+                barcodeInput.focus();
+                return;
+            }
+            autoCreateItemFromBarcode(barcode, done, data);
+        });
+    }
+
+    function autoCreateItemFromBarcode(barcode, done, extra) {
+        barcode = String(barcode || '').trim();
+        extra = extra || {};
+        const iname = String(extra.iname || '').trim();
+        const unitId = parseInt(extra.unit_id, 10) || 0;
+
+        if (!barcode || !window.INVOICE_AUTO_NEW_ITEM) {
+            if (typeof done === 'function') done(null);
+            return;
+        }
+        if (!iname) {
+            promptNewItemSuggestion({ barcode: barcode, iname: '' }, done);
             return;
         }
         if (autoCreateBusy) {
@@ -584,6 +719,10 @@ $(document).ready(function() {
 
         const body = new FormData();
         body.append('barcode', barcode);
+        body.append('iname', iname);
+        if (unitId > 0) {
+            body.append('unit_id', String(unitId));
+        }
 
         fetch('ajax/auto_create_item.php', {
             method: 'POST',
@@ -603,6 +742,7 @@ $(document).ready(function() {
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
                             type: 'error',
+                            icon: 'error',
                             title: 'تعذّر إنشاء الصنف',
                             text: (res && res.error) ? res.error : 'حدث خطأ',
                             confirmButtonText: 'موافق'
@@ -630,6 +770,7 @@ $(document).ready(function() {
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         type: 'error',
+                        icon: 'error',
                         title: 'خطأ في الاتصال',
                         confirmButtonText: 'موافق'
                     });
@@ -760,7 +901,7 @@ $(document).ready(function() {
                     } else {
                         var noResMsg = 'لا توجد نتائج';
                         if (window.INVOICE_AUTO_NEW_ITEM) {
-                            noResMsg += '<br><small style="color:#4B5694;">Enter = إنشاء صنف بالباركود المدخل</small>';
+                            noResMsg += '<br><small style="color:#4B5694;">Enter = اقتراح إنشاء صنف جديد</small>';
                         }
                         searchResults.innerHTML = '<div style="padding:10px; text-align:center; color:#999;">' + noResMsg + '</div>';
                         searchResults.dataset.emptyQuery = query;
@@ -800,13 +941,24 @@ $(document).ready(function() {
                 return;
             }
 
-            // لا توجد نتائج (بعد اكتمال البحث) → إنشاء صنف تلقائي
+            // لا توجد نتائج (بعد اكتمال البحث) → اقتراح صنف جديد (اسم + وحدة)
             if (window.INVOICE_AUTO_NEW_ITEM) {
                 const query = searchInput.value.trim();
                 if (!query) return;
                 if (searchResults.dataset.emptyQuery !== query) return;
                 e.preventDefault();
-                autoCreateItemFromBarcode(query);
+                promptNewItemSuggestion({ barcode: query, iname: query }, function(res) {
+                    if (!res) return;
+                    selectItem(
+                        { id: res.id, name: res.iname, price: res.price || 0, barcode: res.barcode || query },
+                        {
+                            noFocus: true,
+                            fresh: true,
+                            skipSearchFocus: true,
+                            onReady: function() { showAutoCreatedAlert(); }
+                        }
+                    );
+                });
             }
             return;
         }
@@ -1101,15 +1253,16 @@ $(document).ready(function() {
                         { unitVal: data.item.u_val, merge: true, focusBarcode: true }
                     );
                 } else if (window.INVOICE_AUTO_NEW_ITEM) {
-                    setBarcodeState('', 'جاري إنشاء صنف...');
-                    autoCreateItemFromBarcode(barcode, function(res) {
-                        barcodeInput.value = '';
-                        barcodeBusy = false;
+                    setBarcodeState('', 'صنف غير موجود — أدخل الاسم والوحدة');
+                    barcodeBusy = false;
+                    promptNewItemSuggestion({ barcode: barcode, iname: '' }, function(res) {
                         if (!res) {
-                            setBarcodeState('error', 'تعذّر إنشاء الصنف');
-                            resetBarcodeState(2500);
+                            setBarcodeState('error', 'تم الإلغاء');
+                            barcodeInput.select();
+                            resetBarcodeState(2000);
                             return;
                         }
+                        barcodeInput.value = '';
                         setBarcodeState('ok', '✓ صنف جديد: ' + res.iname);
                         resetBarcodeState();
                         selectItem(
@@ -1137,14 +1290,12 @@ $(document).ready(function() {
             });
     }
 
-    // قارئ الباركود بيكتب بسرعة ثم يرسل Enter - وندعم كمان الكتابة اليدوية بـ debounce
+    // الباركود: Enter فقط (سلوك قارئ الباركود) — بدون إضافة أثناء الكتابة
     barcodeInput.addEventListener('input', function() {
         clearTimeout(barcodeTimeout);
         if (!this.value.trim()) {
             setBarcodeState('', '');
-            return;
         }
-        barcodeTimeout = setTimeout(processBarcode, 400);
     });
 
     barcodeInput.addEventListener('keydown', function(e) {

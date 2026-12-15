@@ -1,6 +1,6 @@
 <?php
 /**
- * إنشاء صنف سريع من بحث الفاتورة (باركود + أول وحدة).
+ * إنشاء صنف سريع من بحث الفاتورة (باركود + اسم + وحدة).
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -17,8 +17,21 @@ if (!isset($_SESSION['userid'])) {
 Can::authorize('items.auto_invoice');
 
 $barcode = trim((string) ($_POST['barcode'] ?? ''));
+$iname = trim((string) ($_POST['iname'] ?? ''));
+$unitId = (int) ($_POST['unit_id'] ?? 0);
+
 if ($barcode === '') {
     echo json_encode(['success' => false, 'error' => 'الباركود مطلوب'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($iname === '') {
+    echo json_encode(['success' => false, 'error' => 'اسم الصنف مطلوب'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (mb_strlen($iname) > 200) {
+    echo json_encode(['success' => false, 'error' => 'اسم الصنف طويل جداً'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -27,25 +40,34 @@ if (kody_barcode_taken($conn, $barcode)) {
     exit;
 }
 
-$unitRow = $conn->query('SELECT id FROM myunits ORDER BY id ASC LIMIT 1');
-$unit = $unitRow ? $unitRow->fetch_assoc() : null;
-if (!$unit) {
+if ($unitId > 0) {
+    $unitStmt = $conn->prepare('SELECT id FROM myunits WHERE id = ? LIMIT 1');
+    $unitStmt->bind_param('i', $unitId);
+    $unitStmt->execute();
+    $unitRes = $unitStmt->get_result();
+    $unit = $unitRes ? $unitRes->fetch_assoc() : null;
+    $unitStmt->close();
+} else {
+    $unitRow = $conn->query('SELECT id FROM myunits ORDER BY id ASC LIMIT 1');
+    $unit = $unitRow ? $unitRow->fetch_assoc() : null;
+    $unitId = $unit ? (int) $unit['id'] : 0;
+}
+
+if (!$unit || $unitId <= 0) {
     echo json_encode(['success' => false, 'error' => 'لا توجد وحدات معرفة في النظام'], JSON_UNESCAPED_UNICODE);
     exit;
 }
-$unitId = (int) $unit['id'];
 
-$iname = $barcode;
 $nameStmt = $conn->prepare('SELECT id FROM myitems WHERE iname = ? AND isdeleted = 0 LIMIT 1');
 $nameStmt->bind_param('s', $iname);
 $nameStmt->execute();
 $nameStmt->store_result();
 if ($nameStmt->num_rows > 0) {
     $nameStmt->close();
-    $iname = $barcode . ' - ' . date('His');
-} else {
-    $nameStmt->close();
+    echo json_encode(['success' => false, 'error' => 'اسم الصنف مستخدم مسبقاً'], JSON_UNESCAPED_UNICODE);
+    exit;
 }
+$nameStmt->close();
 
 $codeRow = $conn->query('SELECT MAX(code) AS max_code FROM myitems');
 $codeAssoc = $codeRow ? $codeRow->fetch_assoc() : null;

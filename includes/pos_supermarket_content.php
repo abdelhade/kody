@@ -21,7 +21,7 @@ if (!isset($action_url)) {
 
                         <div class="flex-grow-1 position-relative">
                             <input type="text" class="form-control form-control-lg frst fw-bold"
-                                placeholder="امسح الباركود هنا (Alt+B)" id="barcodeInput"
+                                placeholder="امسح الباركود هنا (F1)" id="barcodeInput"
                                 style="border: 2px solid #0d6efd; font-size: 1.5rem; background: #f8fbff; text-align: center; border-radius: 10px;" autofocus autocomplete="off">
                             <i class="fas fa-barcode position-absolute top-50 start-0 translate-middle-y ms-3 text-primary fs-3"></i>
                         </div>
@@ -95,7 +95,7 @@ if (!isset($action_url)) {
                                                 <div class="qty-cell">
                                                     <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
                                                            value="<?= $qty ?>" name="itmqty[]" min="0.001" step="0.001">
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
+                                                    <button type="button" class="btn btn-outline-secondary qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
                                                 </div>
                                             </td>
                                             <td>
@@ -257,8 +257,13 @@ if (!isset($action_url)) {
 
                 <!-- وحدات الكاشير للمس -->
                 <div class="card shadow-sm flex-grow-1 border-0 rounded-3 d-flex flex-column supermarket-cashier-card min-h-0">
-                    <div class="card-header bg-primary text-white py-1 px-2 d-flex justify-content-between align-items-center flex-shrink-0">
-                        <h6 class="mb-0 small"><i class="fas fa-cash-register me-1"></i>وحدات الكاشير</h6>
+                    <div class="card-header bg-primary text-white py-1 px-2 d-flex justify-content-between align-items-center flex-shrink-0 gap-2">
+                        <h6 class="mb-0 small text-nowrap"><i class="fas fa-cash-register me-1"></i>وحدات الكاشير</h6>
+                        <div class="cashier-touch-search input-group input-group-sm">
+                            <span class="input-group-text py-0 px-1"><i class="fas fa-search"></i></span>
+                            <input type="search" class="form-control form-control-sm" id="cashierTouchSearch"
+                                   placeholder="بحث..." autocomplete="off">
+                        </div>
                     </div>
                     <div class="card-body p-2 d-flex flex-column flex-grow-1 position-relative supermarket-cashier-body">
                         <div id="cashierTouchGrid" class="cashier-touch-grid">

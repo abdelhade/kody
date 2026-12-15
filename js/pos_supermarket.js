@@ -15,9 +15,9 @@ $(document).ready(function() {
         if (e.key === 'F12') {
             e.preventDefault();
             $('#paymentModal').modal('show');
-        } else if (e.altKey && e.key === 'b') {
+        } else if (e.key === 'F1') {
             e.preventDefault();
-            $('#barcodeInput').focus();
+            $('#barcodeInput').focus().select();
         } else if (e.altKey && e.key === 's') {
             e.preventDefault();
             $('#searchInput').focus();
@@ -225,6 +225,17 @@ $(document).ready(function() {
         $('#barcodeInput').focus();
     });
 
+    // وحدات الكاشير — بحث محلي صغير
+    $('#cashierTouchSearch').on('input', function() {
+        let q = ($(this).val() || '').toString().trim().toLowerCase();
+        $('#cashierTouchGrid .cashier-touch-btn').each(function() {
+            let name = ($(this).find('.cashier-touch-name').text() || '').toLowerCase();
+            let unit = ($(this).find('.cashier-touch-unit').text() || '').toLowerCase();
+            let show = !q || name.indexOf(q) !== -1 || unit.indexOf(q) !== -1;
+            $(this).toggleClass('is-hidden', !show);
+        });
+    });
+
     // وحدات الكاشير — لمس للإضافة
     $(document).on('click', '.cashier-touch-btn', function() {
         let raw = $(this).attr('data-item');
@@ -316,7 +327,7 @@ $(document).ready(function() {
                         <div class="qty-cell">
                             <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
                                    value="${qtyToAdd}" name="itmqty[]" min="0.001" step="0.001">
-                            <button type="button" class="btn btn-outline-secondary btn-sm qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
+                            <button type="button" class="btn btn-outline-secondary qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
                         </div>
                     </td>
                     <td>

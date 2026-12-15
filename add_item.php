@@ -48,8 +48,13 @@ if (isset($rowstg) && is_array($rowstg)) {
                         <?= $isEdit ? 'تعديل صنف' : 'إضافة صنف' ?>
                     </h1>
                 </div>
-                <div class="col-auto d-none d-lg-block">
-                    <ol class="breadcrumb m-0 bg-transparent p-0 breadcrumb-xs">
+                <div class="col-auto d-flex align-items-center" style="gap:0.5rem;">
+                    <?php if ($isEdit && Can::check('items.add')): ?>
+                        <a href="add_item.php" class="btn btn-primary btn-sm">
+                            <i class="fas fa-plus ml-1"></i> صنف جديد
+                        </a>
+                    <?php endif; ?>
+                    <ol class="breadcrumb m-0 bg-transparent p-0 breadcrumb-xs d-none d-lg-flex">
                         <li class="breadcrumb-item"><a href="dashboard.php">الرئيسية</a></li>
                         <li class="breadcrumb-item"><a href="myitems.php">الأصناف</a></li>
                         <li class="breadcrumb-item active"><?= $isEdit ? 'تعديل' : 'إضافة' ?></li>
@@ -226,16 +231,9 @@ if (isset($rowstg) && is_array($rowstg)) {
                                 <label>كود</label>
                                 <input readonly value="<?= htmlspecialchars((string) $itmid, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm bg-light text-center" type="text" name="code">
                             </div>
-                            <div class="ifld ifld-barcode<?= $isEdit ? ' ifld-barcode-with-btn' : '' ?>">
+                            <div class="ifld ifld-barcode">
                                 <label for="barcode">باركود<span class="text-danger">*</span></label>
-                                <div class="barcode-input-wrap">
-                                    <input id="barcode" required maxlength="25" value="<?= htmlspecialchars((string) $newBarcode, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm text-center" type="text" name="barcode" data-id="<?= $isEdit ? $editId : 0 ?>">
-                                    <?php if ($isEdit): ?>
-                                        <button type="button" id="btnNextBarcode" class="btn btn-sm btn-outline-primary" title="باركود جديد">
-                                            <i class="fas fa-sync-alt"></i>
-                                        </button>
-                                    <?php endif; ?>
-                                </div>
+                                <input id="barcode" required maxlength="25" value="<?= htmlspecialchars((string) $newBarcode, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm text-center" type="text" name="barcode" data-id="<?= $isEdit ? $editId : 0 ?>">
                                 <small class="text-danger d-none" id="barcodeError"></small>
                             </div>
                             <div class="ifld ifld-name">
