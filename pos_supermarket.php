@@ -1,4 +1,5 @@
-<?php 
+<?php
+$posBodyClass = 'bg-light supermarket-theme vh-100 overflow-hidden d-flex flex-column';
 include('includes/pos_simple_header.php');
 
 // معالجة تسجيل الخروج
@@ -92,8 +93,6 @@ if(isset($_SESSION['success_message'])){
 
 <!-- نظام القفل -->
 <?php include('includes/pos_lock_system.php'); ?>
-
-<body class="bg-light supermarket-theme vh-100 overflow-hidden d-flex flex-column">
 
 <!-- Hidden input for Edit Mode -->
 <input type="hidden" id="edit_order_id" value="<?= isset($id) ? $id : '' ?>">

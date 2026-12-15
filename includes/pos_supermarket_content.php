@@ -8,8 +8,8 @@ if (!isset($action_url)) {
     <div class="container-fluid p-1 flex-grow-1 d-flex flex-column h-100" style="overflow: hidden;">
         <div class="row g-1 m-0 flex-grow-1 h-100" style="overflow: hidden;">
             <!-- القسم الأيمن - الفاتورة وإدخال الباركود -->
-            <div class="col-lg-8 d-flex flex-column">
-                <div class="card shadow-sm h-100 d-flex flex-column border-0 rounded-3">
+            <div class="col-lg-8 d-flex flex-column h-100 supermarket-invoice-col">
+                <div class="card shadow-sm h-100 d-flex flex-column border-0 rounded-3 supermarket-invoice-card">
                     
                     <!-- شريط الإدخال والبحث العلوي -->
                     <div class="card-header bg-white border-bottom p-2 d-flex gap-2">
@@ -46,14 +46,14 @@ if (!isset($action_url)) {
                     </div>
 
                     <!-- جدول الفاتورة (كبير وواضح) -->
-                    <div class="card-body p-0 d-flex flex-column" style="flex: 1 1 0; min-height: 0; overflow: hidden;">
-                        <div class="table-responsive flex-grow-1" style="overflow-y: auto;" id="itemDataContainer">
+                    <div class="card-body p-0 d-flex flex-column supermarket-invoice-body">
+                        <div class="table-responsive flex-grow-1" id="itemDataContainer">
                             <table class="table table-hover table-striped table-bordered mb-0 align-middle supermarket-table">
                                 <thead class="table-dark sticky-top">
                                     <tr>
                                         <th width="5%" class="text-center">#</th>
                                         <th width="35%">الصنف</th>
-                                        <th width="15%" class="text-center">الكمية</th>
+                                        <th width="18%" class="text-center">الكمية</th>
                                         <th width="15%" class="text-center">السعر</th>
                                         <th width="20%" class="text-center">الإجمالي</th>
                                         <th width="10%" class="text-center">حذف</th>
@@ -92,8 +92,11 @@ if (!isset($action_url)) {
                                                 <span class="fw-bold fs-6"><?= htmlspecialchars($item_name) ?></span>
                                             </td>
                                             <td>
-                                                <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
-                                                       value="<?= $qty ?>" name="itmqty[]" min="0.01" step="0.01">
+                                                <div class="qty-cell">
+                                                    <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
+                                                           value="<?= $qty ?>" name="itmqty[]" min="0.001" step="0.001">
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
+                                                </div>
                                             </td>
                                             <td>
                                                 <input type="number" class="form-control text-center priceInput fw-bold" 
@@ -156,7 +159,7 @@ if (!isset($action_url)) {
             </div>
 
             <!-- القسم الأيسر - الإعدادات والمعلومات -->
-            <div class="col-lg-4 d-flex flex-column">
+            <div class="col-lg-4 d-flex flex-column h-100 supermarket-side-col">
                 <!-- الإعدادات الأساسية (تخفى في السوبر ماركت وتكون افتراضية، لكن نظهرها كمعلومات) -->
                 <div class="card shadow-sm mb-2 rounded-3 border-0">
                     <div class="card-header bg-dark text-white p-2">
@@ -350,6 +353,14 @@ if (!isset($action_url)) {
     </div>
 </div>
 
+<!-- قائمة كسور الكمية -->
+<div id="qtyFracMenu" class="qty-frac-menu" hidden>
+    <button type="button" class="qty-frac" data-qty="0.125">1/8</button>
+    <button type="button" class="qty-frac" data-qty="0.25">1/4</button>
+    <button type="button" class="qty-frac" data-qty="0.5">1/2</button>
+    <button type="button" class="qty-frac" data-qty="0.333">1/3</button>
+</div>
+
 <!-- Modal إغلاق الشيفت -->
 <div class="modal fade" id="closeShiftModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -371,10 +382,7 @@ if (!isset($action_url)) {
 </div>
 
 <!-- Scripts (local only) -->
-<script src="assets/libs/jquery/jquery-3.6.0.min.js"></script>
-<script src="assets/libs/sweetalert2/sweetalert2.min.js"></script>
-<script>if (typeof jQuery === 'undefined') { document.write('<script src="plugins/jquery/jquery.min.js"><\/script>'); }</script>
-<script src="assets/libs/bootstrap.bundle.min.js"></script>
+<script>if (typeof jQuery === 'undefined') { document.write('<script src="assets/libs/jquery/jquery-3.6.0.min.js"><\/script>'); }</script>
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

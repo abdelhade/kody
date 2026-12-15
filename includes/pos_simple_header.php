@@ -81,4 +81,10 @@ if (!$language_file_found || $lang == null || $lang == '') {
         }
     </style>
 </head>
-<body class="theme-<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">
+<?php
+$posBodyClassAttr = 'theme-' . htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8');
+if (!empty($posBodyClass)) {
+    $posBodyClassAttr .= ' ' . htmlspecialchars(trim((string) $posBodyClass), ENT_QUOTES, 'UTF-8');
+}
+?>
+<body class="<?= $posBodyClassAttr ?>" data-theme="<?= htmlspecialchars($uiTheme, ENT_QUOTES, 'UTF-8') ?>">

@@ -61,7 +61,7 @@ $(document).ready(function() {
                 data: { barcode: val },
                 success: function(response) {
                     try {
-                        let data = JSON.parse(response);
+                        let data = typeof response === 'string' ? JSON.parse(response) : response;
                         if (data.success && data.item) {
                             // Exact match found! Add to cart with quantity 1
                             addItemToTable(data.item, 1);
@@ -95,7 +95,7 @@ $(document).ready(function() {
                     data: { term: query },
                     success: function(response) {
                         try {
-                            let items = JSON.parse(response);
+                            let items = typeof response === 'string' ? JSON.parse(response) : response;
                             if (items && items.length > 0) {
                                 // Add the first matched item
                                 addItemToTable(items[0].item, 1);
@@ -124,42 +124,44 @@ $(document).ready(function() {
     });
 
     // Autocomplete on searchInput
-    $('#searchInput').autocomplete({
-        source: function(request, response) {
-            $.ajax({
-                url: 'ajax/search_items_autocomplete.php',
-                method: 'GET',
-                dataType: 'json',
-                data: { term: request.term },
-                success: function(data) {
-                    response(data);
+    if ($.fn.autocomplete) {
+        $('#searchInput').autocomplete({
+            source: function(request, response) {
+                $.ajax({
+                    url: 'ajax/search_items_autocomplete.php',
+                    method: 'GET',
+                    dataType: 'json',
+                    data: { term: request.term },
+                    success: function(data) {
+                        response(data);
+                    }
+                });
+            },
+            minLength: 1,
+            select: function(event, ui) {
+                if (ui.item && ui.item.item) {
+                    addItemToTable(ui.item.item, 1);
+                    $(this).val('');
+                    $('#barcodeInput').focus();
+                    return false;
                 }
-            });
-        },
-        minLength: 1,
-        select: function(event, ui) {
-            if (ui.item && ui.item.item) {
-                addItemToTable(ui.item.item, 1);
-                $(this).val('');
-                $('#barcodeInput').focus();
-                return false;
             }
-        }
-    });
+        });
 
-    // Customize autocomplete layout
-    if ($('#searchInput').data('ui-autocomplete')) {
-        $('#searchInput').autocomplete('instance')._renderItem = function(ul, item) {
-            return $('<li>')
-                .append(`<div class="d-flex justify-content-between align-items-center w-100 p-2 border-bottom">
-                            <div class="text-end">
-                                <strong class="text-dark d-block">${item.item.name}</strong>
-                                <small class="text-muted">${item.item.barcode || 'بدون باركود'}</small>
-                            </div>
-                            <span class="badge bg-primary fs-6">${priceFromItem(item.item).toFixed(2)}  </span>
-                         </div>`)
-                .appendTo(ul);
-        };
+        // Customize autocomplete layout
+        if ($('#searchInput').data('ui-autocomplete')) {
+            $('#searchInput').autocomplete('instance')._renderItem = function(ul, item) {
+                return $('<li>')
+                    .append(`<div class="d-flex justify-content-between align-items-center w-100 p-2 border-bottom">
+                                <div class="text-end">
+                                    <strong class="text-dark d-block">${item.item.name}</strong>
+                                    <small class="text-muted">${item.item.barcode || 'بدون باركود'}</small>
+                                </div>
+                                <span class="badge bg-primary fs-6">${priceFromItem(item.item).toFixed(2)}  </span>
+                             </div>`)
+                    .appendTo(ul);
+            };
+        }
     }
 
 
@@ -203,6 +205,58 @@ $(document).ready(function() {
         updateTotal();
     });
 
+    function closeQtyFracMenu() {
+        $('#qtyFracMenu').attr('hidden', true).removeData('row');
+    }
+
+    function openQtyFracMenu(btn) {
+        let menu = $('#qtyFracMenu');
+        let rect = btn.getBoundingClientRect();
+        let menuWidth = 168;
+        let left = rect.left + (rect.width / 2) - (menuWidth / 2);
+        left = Math.max(8, Math.min(left, window.innerWidth - menuWidth - 8));
+        let top = rect.bottom + 4;
+        if (top + 48 > window.innerHeight) {
+            top = Math.max(8, rect.top - 52);
+        }
+        menu.css({ top: top + 'px', left: left + 'px' }).removeAttr('hidden').data('row', $(btn).closest('tr'));
+    }
+
+    $(document).on('click', '.qty-frac-btn', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        let menu = $('#qtyFracMenu');
+        let sameRow = menu.data('row') && menu.data('row')[0] === $(this).closest('tr')[0];
+        if (!menu.attr('hidden') && sameRow) {
+            closeQtyFracMenu();
+            return;
+        }
+        openQtyFracMenu(this);
+    });
+
+    $(document).on('click', '.qty-frac', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        let row = $('#qtyFracMenu').data('row');
+        let qty = parseFloat($(this).data('qty')) || 0;
+        if (row && row.length && qty > 0) {
+            let qtyInput = row.find('.quantityInput');
+            qtyInput.val(qty.toFixed(3));
+            qtyInput.trigger('input');
+        }
+        closeQtyFracMenu();
+        $('#barcodeInput').focus();
+    });
+
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('.qty-frac-btn, #qtyFracMenu').length) {
+            closeQtyFracMenu();
+        }
+    });
+
+    $(window).on('scroll resize', closeQtyFracMenu);
+    $('#itemDataContainer').on('scroll', closeQtyFracMenu);
+
     // Delete Row
     $(document).on('click', '.delRow', function() {
         $(this).closest('tr').remove();
@@ -232,7 +286,7 @@ $(document).ready(function() {
             data: { barcode: searchCode },
             success: function(response) {
                 try {
-                    let data = JSON.parse(response);
+                    let data = typeof response === 'string' ? JSON.parse(response) : response;
                     if (data.success) {
                         let qtyToAdd = scaleWeight > 0 ? scaleWeight : 1;
                         addItemToTable(data.item, qtyToAdd);
@@ -263,7 +317,9 @@ $(document).ready(function() {
             let qtyInput = existingRow.find('.quantityInput');
             let newQty = parseFloat(qtyInput.val()) + qtyToAdd;
             qtyInput.val(newQty.toFixed(3)); // allow 3 decimals for weights
-            qtyInput.trigger('input');
+            let price = parseFloat(existingRow.find('.priceInput').val()) || 0;
+            existingRow.find('.subtotal').val((newQty * price).toFixed(2));
+            updateTotal();
         } else {
             let rowCount = table.find('tr').length + 1;
             let linePrice = priceFromItem(item);
@@ -280,8 +336,11 @@ $(document).ready(function() {
                         ${item.unit_name ? `<br><small class="text-primary">${item.unit_name}</small>` : ''}
                     </td>
                     <td>
-                        <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
-                               value="${qtyToAdd}" name="itmqty[]" min="0.001" step="0.001">
+                        <div class="qty-cell">
+                            <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
+                                   value="${qtyToAdd}" name="itmqty[]" min="0.001" step="0.001">
+                            <button type="button" class="btn btn-outline-secondary btn-sm qty-frac-btn" title="كسر الكمية" aria-label="كسر الكمية"><i class="fas fa-divide"></i></button>
+                        </div>
                     </td>
                     <td>
                         <input type="number" class="form-control text-center priceInput fw-bold" 

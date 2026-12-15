@@ -388,3 +388,5 @@ ALTER TABLE `closed...' at line 25 in C:\xampp\htdocs\kody2\update\doupdate.php:
 [2026-12-01 12:16:10] mysqli_sql_exception: Table 'abomalek2.settings' doesn't exist in D:\xampp\htdocs\kody\includes\connect.php:105
 [2026-12-01 12:16:31] mysqli_sql_exception: Table 'abomalek2.settings' doesn't exist in D:\xampp\htdocs\kody\includes\connect.php:105
 [2026-12-14 22:47:51] RuntimeException: مش لاقي سيرفر SQL Server بالاسم ده. تأكد إن الخدمة شغالة واسم السيرفر صح. in D:\xampp\htdocs\kody\classes\SkySoftSqlServer.php:212
+[2026-12-14 23:13:07] mysqli_sql_exception: Unknown column 'u_val' in 'field list' in D:\xampp\htdocs\kody\tests\tmp_market_barcode_lookup.php:11
+[2026-12-14 23:13:13] mysqli_sql_exception: Unknown column 'u_val' in 'field list' in D:\xampp\htdocs\kody\tests\tmp_market_barcode_lookup.php:11
