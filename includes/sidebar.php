@@ -349,74 +349,74 @@
                     </p>
                   </a>
                 </li>
-              
+              </ul>
+            </li>
 
-                <li class="nav-item has-treeview">
-                  <a href="#" class="nav-link nav-link-basic">
-                    <i class="nav-icon fas fa-store"></i>
-                    <p>
-                      <?= $lang_pos ?>
-                      <i class="fas fa-angle-left right"></i>
-                    </p>
+
+        <li class="nav-item has-treeview">
+              <a href="#" class="nav-link nav-link-basic">
+                <i class="nav-icon fas fa-cash-register"></i>
+                <p>
+                  <?= $lang_pos ?>
+                  <i class="fas fa-angle-left right"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview shadow-inner shadow-slate-500" id="pos-menu" style="display: none;">
+                <?php
+                require_once __DIR__ . '/pos_type.php';
+                $pos_type = kody_normalize_pos_type($rowstg['pos_type'] ?? 'barcode');
+                if ($pos_type === 'clothes') {
+                ?>
+                <li class="nav-item">
+                  <a href="pos_clothes.php" class="nav-link">
+                    <i class="nav-icon fas fa-tshirt"></i>
+                    <p>POS الملابس</p>
                   </a>
-                  <ul class="nav nav-treeview shadow-inner shadow-slate-500" id="pos-menu" style="display: none;">
-                    <?php
-                    require_once __DIR__ . '/pos_type.php';
-                    $pos_type = kody_normalize_pos_type($rowstg['pos_type'] ?? 'barcode');
-                    if ($pos_type === 'clothes') {
-                    ?>
-                    <li class="nav-item">
-                      <a href="pos_clothes.php" class="nav-link">
-                        <i class="nav-icon fas fa-tshirt"></i>
-                        <p>POS الملابس</p>
-                      </a>
-                    </li>
-                    <?php } elseif ($pos_type === 'market') { ?>
-                    <li class="nav-item">
-                      <a href="pos_supermarket.php" class="nav-link">
-                        <i class="nav-icon fas fa-shopping-cart"></i>
-                        <p>نقطة بيع ماركت</p>
-                      </a>
-                    </li>
-                    <?php } else { ?>
-                    <li class="nav-item">
-                      <a href="pos_barcode.php" class="nav-link">
-                        <i class="nav-icon fas fa-utensils"></i>
-                        <p>نقطة بيع مطعم</p>
-                      </a>
-                    </li>
-                    <li class="nav-item">
-                      <a href="pos_supermarket.php" class="nav-link">
-                        <i class="nav-icon fas fa-shopping-cart"></i>
-                        <p>نقطة بيع سوبر ماركت</p>
-                      </a>
-                    </li>
-                    <?php } ?>
-
-                    <li class="nav-item">
-                      <a href="crud_tables.php" class="nav-link">
-                        <i class="nav-icon fas fa-list"></i>
-                        <p><?= $lang_table_management ?> </p>
-                      </a>
-                    </li>
-
-                    <li class="nav-item">
-                      <a href="closed_sessions.php" class="nav-link">
-                        <i class="nav-icon fas fa-list"></i>
-                        <p><?= $lang_closed_sessions ?></p>
-                      </a>
-                    </li>
-
-                    <?php if (($rowstg['showvisits'] ?? 0) == 1) { ?>
-                    <li class="nav-item">
-                      <a href="visits.php" class="nav-link">
-                        <i class="nav-icon fas fa-user-check"></i>
-                        <p><?= $lang_visits ?? 'الزيارات' ?></p>
-                      </a>
-                    </li>
-                    <?php } ?>
-                  </ul>
                 </li>
+                <?php } elseif ($pos_type === 'market') { ?>
+                <li class="nav-item">
+                  <a href="pos_supermarket.php" class="nav-link">
+                    <i class="nav-icon fas fa-shopping-cart"></i>
+                    <p>نقطة بيع ماركت</p>
+                  </a>
+                </li>
+                <?php } else { ?>
+                <li class="nav-item">
+                  <a href="pos_barcode.php" class="nav-link">
+                    <i class="nav-icon fas fa-utensils"></i>
+                    <p>نقطة بيع مطعم</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="pos_supermarket.php" class="nav-link">
+                    <i class="nav-icon fas fa-shopping-cart"></i>
+                    <p>نقطة بيع سوبر ماركت</p>
+                  </a>
+                </li>
+                <?php } ?>
+
+                <li class="nav-item">
+                  <a href="crud_tables.php" class="nav-link">
+                    <i class="nav-icon fas fa-list"></i>
+                    <p><?= $lang_table_management ?> </p>
+                  </a>
+                </li>
+
+                <li class="nav-item">
+                  <a href="closed_sessions.php" class="nav-link">
+                    <i class="nav-icon fas fa-list"></i>
+                    <p><?= $lang_closed_sessions ?></p>
+                  </a>
+                </li>
+
+                <?php if (($rowstg['showvisits'] ?? 0) == 1) { ?>
+                <li class="nav-item">
+                  <a href="visits.php" class="nav-link">
+                    <i class="nav-icon fas fa-user-check"></i>
+                    <p><?= $lang_visits ?? 'الزيارات' ?></p>
+                  </a>
+                </li>
+                <?php } ?>
               </ul>
             </li>
 

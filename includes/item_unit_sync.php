@@ -5,7 +5,7 @@
  * الصف يُعرف بـ item_units.id. تغيير نوع الوحدة تحديث، والسطر الجديد إدراج، والمحذوف يُحذف
  * إلا إذا كان معامله مستخدماً في فاتورة (الفواتير تتعرّف على الوحدة بالمعامل).
  *
- * @param array<int, array{iu_id?:int, unit_id:int, u_val:mixed, barcode:string, cost:float, price1:float, price2:float, price3:float}> $rows
+ * @param array<int, array{iu_id?:int, unit_id:int, u_val:mixed, barcode:string, cost:float, price1:float, price2:float, price3:float, is_cashier?:int}> $rows
  */
 function kody_sync_item_units(mysqli $conn, int $itemId, array $rows): void
 {
@@ -44,6 +44,7 @@ function kody_sync_item_units(mysqli $conn, int $itemId, array $rows): void
         $rows[$i]['price1'] = (float) $row['price1'];
         $rows[$i]['price2'] = (float) $row['price2'];
         $rows[$i]['price3'] = (float) $row['price3'];
+        $rows[$i]['is_cashier'] = !empty($row['is_cashier']) ? 1 : 0;
     }
 
     $existing = [];
@@ -116,10 +117,10 @@ function kody_sync_item_units(mysqli $conn, int $itemId, array $rows): void
     }
 
     $upd = $conn->prepare(
-        'UPDATE item_units SET unit_id = ?, u_val = ?, unit_barcode = ?, cost_price = ?, price1 = ?, price2 = ?, price3 = ? WHERE id = ? AND item_id = ?'
+        'UPDATE item_units SET unit_id = ?, u_val = ?, unit_barcode = ?, cost_price = ?, price1 = ?, price2 = ?, price3 = ?, is_cashier = ? WHERE id = ? AND item_id = ?'
     );
     $ins = $conn->prepare(
-        'INSERT INTO item_units (item_id, unit_id, u_val, unit_barcode, cost_price, price1, price2, price3) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO item_units (item_id, unit_id, u_val, unit_barcode, cost_price, price1, price2, price3, is_cashier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $del = $conn->prepare('DELETE FROM item_units WHERE id = ? AND item_id = ?');
 
@@ -134,13 +135,14 @@ function kody_sync_item_units(mysqli $conn, int $itemId, array $rows): void
             $p1 = $row['price1'];
             $p2 = $row['price2'];
             $p3 = $row['price3'];
+            $isCashier = (int) $row['is_cashier'];
 
             if ($id > 0 && isset($existing[$id])) {
-                $upd->bind_param('issddddii', $unitId, $uVal, $barcode, $cost, $p1, $p2, $p3, $id, $itemId);
+                $upd->bind_param('issddddiii', $unitId, $uVal, $barcode, $cost, $p1, $p2, $p3, $isCashier, $id, $itemId);
                 $upd->execute();
                 $kept[$id] = true;
             } else {
-                $ins->bind_param('iissdddd', $itemId, $unitId, $uVal, $barcode, $cost, $p1, $p2, $p3);
+                $ins->bind_param('iissddddi', $itemId, $unitId, $uVal, $barcode, $cost, $p1, $p2, $p3, $isCashier);
                 $ins->execute();
                 $kept[(int) $conn->insert_id] = true;
             }

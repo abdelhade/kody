@@ -68,6 +68,7 @@ foreach ($postedUnits as $index => $unitId) {
         'price1' => (float) ($_POST['price1'][$index] ?? 0),
         'price2' => (float) ($_POST['price2'][$index] ?? 0),
         'price3' => (float) ($_POST['market_price'][$index] ?? 0),
+        'is_cashier' => !empty($_POST['is_cashier'][$index]) ? 1 : 0,
     ];
 }
 

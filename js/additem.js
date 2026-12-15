@@ -175,6 +175,8 @@ $(document).ready(function() {
         clone.find('.unit-extra-barcodes').val('[]');
         clone.find('.unit-extra-bc-count').text('0').addClass('d-none');
         clone.find('.unit-extra-bc-btn').removeClass('has-extras');
+        clone.find('.unit-is-cashier-val').val('0');
+        clone.find('.unit-is-cashier').prop('checked', false);
 
         var $unitSelect = clone.find('select[name="unit_id[]"]');
         $unitSelect.find('option').each(function() {
@@ -195,6 +197,10 @@ $(document).ready(function() {
         if ($secondBarcode.length && ($secondBarcode.val() || '').trim() !== '') {
             validateUnitBarcode($secondBarcode);
         }
+    });
+
+    $(document).on('change', '.unit-is-cashier', function() {
+        $(this).closest('.unit-cashier-cell').find('.unit-is-cashier-val').val(this.checked ? '1' : '0');
     });
 
     $(document).on('click', '.deleteRow', function() {

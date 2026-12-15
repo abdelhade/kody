@@ -15,8 +15,56 @@ body.supermarket-theme #posForm > .container-fluid,
 body.supermarket-theme #posForm .row,
 .supermarket-invoice-col,
 .supermarket-side-col,
-.supermarket-invoice-card {
+.supermarket-invoice-card,
+.supermarket-cashier-card {
     min-height: 0;
+}
+
+.supermarket-side-col {
+    gap: 0.25rem;
+    overflow: hidden;
+}
+
+.supermarket-invoice-meta {
+    flex: 0 0 auto !important;
+    height: auto !important;
+}
+
+.supermarket-invoice-meta .form-select-sm {
+    padding-top: 0.1rem;
+    padding-bottom: 0.1rem;
+    font-size: 0.78rem;
+    min-height: 1.55rem;
+}
+
+.supermarket-meta-label {
+    display: block;
+    margin-bottom: 0;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #6c757d;
+    line-height: 1.1;
+}
+
+.supermarket-cashier-card {
+    flex: 1 1 0 !important;
+}
+
+.supermarket-cashier-body {
+    min-height: 0;
+    overflow: hidden;
+}
+
+@media (max-width: 991.98px) {
+    .supermarket-invoice-col,
+    .supermarket-side-col {
+        height: auto !important;
+        overflow: visible;
+    }
+
+    .supermarket-cashier-card {
+        min-height: 320px;
+    }
 }
 
 .supermarket-invoice-body {
@@ -134,6 +182,78 @@ body.supermarket-theme #posForm .row,
 }
 .delRow:hover {
     transform: scale(1.1);
+}
+
+.supermarket-cashier-card .card-body {
+    min-height: 0;
+}
+
+.cashier-touch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cashier-touch-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 72px;
+    padding: 0.55rem 0.6rem;
+    border: 2px solid #0d6efd;
+    border-radius: 12px;
+    background: #f8fbff;
+    color: #0b3d91;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.25;
+    box-shadow: 0 2px 6px rgba(13, 110, 253, 0.12);
+    touch-action: manipulation;
+    user-select: none;
+    transition: background 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cashier-touch-btn:active,
+.cashier-touch-btn.is-pressed {
+    background: #0d6efd;
+    color: #fff;
+    transform: scale(0.97);
+    box-shadow: none;
+}
+
+.cashier-touch-name {
+    font-size: 0.95rem;
+    word-break: break-word;
+}
+
+.cashier-touch-unit {
+    font-size: 0.78rem;
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.cashier-touch-price {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #198754;
+}
+
+.cashier-touch-btn:active .cashier-touch-price,
+.cashier-touch-btn.is-pressed .cashier-touch-price {
+    color: #fff;
+}
+
+@media (max-width: 991.98px) {
+    .cashier-touch-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 /* JQuery UI Autocomplete Custom Styling */

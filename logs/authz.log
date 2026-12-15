@@ -62,3 +62,5 @@
 [2026-12-14 21:43:46] rbac tables missing — run database update: Table 'kody4444.roles' doesn't exist
 [2026-12-14 21:44:56] deny user=1 role=1 need=[users.view] script=/kody/users.php query=
 [2026-12-14 21:45:00] deny user=1 role=1 need=[users.view] script=/kody/users.php query=
+[2026-12-15 14:58:26] settings unlock failed user=1
+[2026-12-15 16:43:09] settings unlock failed user=1

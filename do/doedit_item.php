@@ -20,14 +20,7 @@ if (!isset($usid)) {
 if (isset($_POST['barcode'])) {
     $barcode = trim($_POST['barcode']);
 } else {
-    // Get the last barcode from the database and generate a new one
-    $last_barcode_result = $conn->query('SELECT barcode FROM myitems ORDER BY id DESC LIMIT 1');
-    if ($last_barcode_result && $last_barcode_result->num_rows > 0) {
-        $last_barcode = $last_barcode_result->fetch_assoc()['barcode'];
-        $barcode = $last_barcode + 1;
-    } else {
-        $barcode = 1000001; // Starting point if no barcodes exist
-    }
+    $barcode = kody_next_barcode($conn);
 }
 $barcode = (string) $barcode;
 
@@ -77,6 +70,7 @@ foreach ($postedUnits as $index => $unit_id) {
         'price1' => (float) ($_POST['price1'][$index] ?? 0),
         'price2' => (float) ($_POST['price2'][$index] ?? 0),
         'price3' => (float) ($_POST['market_price'][$index] ?? ($_POST['price3'][$index] ?? 0)),
+        'is_cashier' => !empty($_POST['is_cashier'][$index]) ? 1 : 0,
     ];
 }
 

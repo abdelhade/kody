@@ -24,63 +24,24 @@ $(document).ready(function() {
         }
     });
 
-    // Handle Barcode Input
-    $('#barcodeInput').on('keypress', function(e) {
-        if (e.which === 13) {
-            e.preventDefault();
-            let barcode = $(this).val().trim();
-            if (barcode === '+') {
-                $(this).val('');
-                if ($('.item-card-order').length === 0) {
-                    Swal.fire('تنبيه', 'الفاتورة فارغة', 'warning');
-                    return;
-                }
-                window.openedByPlus = true;
-                $('#paymentModal').modal('show');
-            } else if (barcode) {
-                searchItemSupermarket(barcode);
-                $(this).val('');
-            }
+    // الباركود: يُقرأ ثم Enter فقط (سلوك قارئ الباركود) — بدون إضافة أثناء الكتابة
+    $('#barcodeInput').on('keydown', function(e) {
+        if (e.key !== 'Enter' && e.which !== 13) {
+            return;
         }
-    });
-
-    // Real-time exact barcode matching to add it directly to cart
-    let barcodeCheckTimeout;
-    $('#barcodeInput, #searchInput').on('input change', function() {
-        let inputField = $(this);
-        let val = inputField.val().trim();
-        
-        // Skip if empty or plus sign
-        if (!val || val === '+') return;
-        
-        clearTimeout(barcodeCheckTimeout);
-        barcodeCheckTimeout = setTimeout(function() {
-            $.ajax({
-                url: 'ajax/check_exact_barcode.php',
-                method: 'POST',
-                data: { barcode: val },
-                success: function(response) {
-                    try {
-                        let data = typeof response === 'string' ? JSON.parse(response) : response;
-                        if (data.success && data.item) {
-                            // Exact match found! Add to cart with quantity 1
-                            addItemToTable(data.item, 1);
-                            inputField.val('');
-                            
-                            // If it was searchInput, refocus on barcodeInput
-                            $('#barcodeInput').focus();
-                            
-                            // Close autocomplete dropdown if open
-                            if (inputField.data('ui-autocomplete')) {
-                                inputField.autocomplete('close');
-                            }
-                        }
-                    } catch (e) {
-                        console.error(e);
-                    }
-                }
-            });
-        }, 150); // 150ms debounce
+        e.preventDefault();
+        let barcode = $(this).val().trim();
+        $(this).val('');
+        if (barcode === '+') {
+            if ($('.item-card-order').length === 0) {
+                Swal.fire('تنبيه', 'الفاتورة فارغة', 'warning');
+                return;
+            }
+            window.openedByPlus = true;
+            $('#paymentModal').modal('show');
+        } else if (barcode) {
+            searchItemSupermarket(barcode);
+        }
     });
 
     // Handle Enter key on Search Input
@@ -262,6 +223,22 @@ $(document).ready(function() {
         $(this).closest('tr').remove();
         updateTotal();
         $('#barcodeInput').focus();
+    });
+
+    // وحدات الكاشير — لمس للإضافة
+    $(document).on('click', '.cashier-touch-btn', function() {
+        let raw = $(this).attr('data-item');
+        if (!raw) return;
+        try {
+            let item = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (!item || !item.id) return;
+            $(this).addClass('is-pressed');
+            setTimeout(() => $(this).removeClass('is-pressed'), 120);
+            addItemToTable(item, 1);
+            $('#barcodeInput').focus();
+        } catch (e) {
+            console.error('cashier touch parse error', e);
+        }
     });
 
     function searchItemSupermarket(barcode) {

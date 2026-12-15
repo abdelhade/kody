@@ -172,15 +172,11 @@ if (isset($rowstg) && is_array($rowstg)) {
                     $itmid = (int) $maxCode + 1;
                 }
                 
-                // Get the last barcode and increment by 1
-                $rowlstbarcode = $conn->query('SELECT MAX(CAST(barcode AS UNSIGNED)) AS max_barcode FROM myitems WHERE barcode REGEXP \'^[0-9]+$\'')->fetch_assoc();
-                $maxBarcode = $rowlstbarcode['max_barcode'] ?? null;
-                if ($maxBarcode === null) {
-                    $newBarcode = 1;
-                } elseif ($isEdit) {
+                // آخر باركود عموماً (أصناف + وحدات + باركودات إضافية) ثم +1
+                if ($isEdit) {
                     $newBarcode = $rowitm['barcode'];
                 } else {
-                    $newBarcode = (int) $maxBarcode + 1;
+                    $newBarcode = kody_next_barcode($conn);
                 }
 
                 $allUnits = [];
@@ -201,6 +197,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                         'price1' => '0',
                         'price2' => '0',
                         'market_price' => '0',
+                        'is_cashier' => 0,
                     ];
                 } else {
                     $resunt = $conn->query('SELECT * FROM item_units WHERE item_id = ' . $editId . ' ORDER BY id');
@@ -215,6 +212,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                             'price1' => (string) $rowunt['price1'],
                             'price2' => (string) $rowunt['price2'],
                             'market_price' => (string) $rowunt['price3'],
+                            'is_cashier' => (int) ($rowunt['is_cashier'] ?? 0),
                             'extra_barcodes' => $extraByUnit[$unitRowId] ?? [],
                         ];
                     }
@@ -228,9 +226,16 @@ if (isset($rowstg) && is_array($rowstg)) {
                                 <label>كود</label>
                                 <input readonly value="<?= htmlspecialchars((string) $itmid, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm bg-light text-center" type="text" name="code">
                             </div>
-                            <div class="ifld ifld-barcode">
+                            <div class="ifld ifld-barcode<?= $isEdit ? ' ifld-barcode-with-btn' : '' ?>">
                                 <label for="barcode">باركود<span class="text-danger">*</span></label>
-                                <input id="barcode" required maxlength="25" value="<?= htmlspecialchars((string) $newBarcode, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm text-center" type="text" name="barcode" data-id="<?= $isEdit ? $editId : 0 ?>">
+                                <div class="barcode-input-wrap">
+                                    <input id="barcode" required maxlength="25" value="<?= htmlspecialchars((string) $newBarcode, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm text-center" type="text" name="barcode" data-id="<?= $isEdit ? $editId : 0 ?>">
+                                    <?php if ($isEdit): ?>
+                                        <button type="button" id="btnNextBarcode" class="btn btn-sm btn-outline-primary" title="باركود جديد">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
                                 <small class="text-danger d-none" id="barcodeError"></small>
                             </div>
                             <div class="ifld ifld-name">
@@ -301,7 +306,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                                 <colgroup>
                                     <col class="c-unit"><col class="c-val"><col class="c-bc">
                                     <col class="c-price"><col class="c-price"><col class="c-price"><col class="c-price">
-                                    <col class="c-del">
+                                    <col class="c-cashier"><col class="c-del">
                                 </colgroup>
                                 <thead>
                                     <tr>
@@ -312,6 +317,7 @@ if (isset($rowstg) && is_array($rowstg)) {
                                         <th>قطاعي</th>
                                         <th>جملة</th>
                                         <th>السوق</th>
+                                        <th title="وحدة كاشير"><i class="fas fa-cash-register"></i></th>
                                         <th></th>
                                     </tr>
                                 </thead>
@@ -364,6 +370,13 @@ if (isset($rowstg) && is_array($rowstg)) {
                                         <td><input type="number" name="price1[]" class="form-control form-control-sm" value="<?= htmlspecialchars($unitRow['price1'], ENT_QUOTES, 'UTF-8') ?>" step="0.001" min="0"></td>
                                         <td><input type="number" name="price2[]" class="form-control form-control-sm" value="<?= htmlspecialchars($unitRow['price2'], ENT_QUOTES, 'UTF-8') ?>" step="0.001" min="0"></td>
                                         <td><input type="number" name="market_price[]" class="form-control form-control-sm" value="<?= htmlspecialchars($unitRow['market_price'], ENT_QUOTES, 'UTF-8') ?>" step="0.001" min="0"></td>
+                                        <td class="text-center align-middle unit-cashier-cell">
+                                            <input type="hidden" name="is_cashier[]" class="unit-is-cashier-val" value="<?= !empty($unitRow['is_cashier']) ? '1' : '0' ?>">
+                                            <label class="unit-cashier-check mb-0" title="وحدة كاشير">
+                                                <input type="checkbox" class="unit-is-cashier" value="1" <?= !empty($unitRow['is_cashier']) ? 'checked' : '' ?>>
+                                                <i class="fas fa-cash-register"></i>
+                                            </label>
+                                        </td>
                                         <td class="text-center align-middle p-0">
                                             <button type="button" class="btn btn-link btn-del-row deleteRow" title="حذف"><i class="fas fa-times text-danger"></i></button>
                                         </td>

@@ -6,9 +6,9 @@ if (!isset($action_url)) {
 <!-- Main Content -->
 <form action="<?= $action_url ?>" method="post" id="posForm" class="h-100 d-flex flex-column m-0">
     <div class="container-fluid p-1 flex-grow-1 d-flex flex-column h-100" style="overflow: hidden;">
-        <div class="row g-1 m-0 flex-grow-1 h-100" style="overflow: hidden;">
+        <div class="row g-1 m-0 flex-grow-1 h-100 align-items-stretch" style="overflow: hidden;">
             <!-- القسم الأيمن - الفاتورة وإدخال الباركود -->
-            <div class="col-lg-8 d-flex flex-column h-100 supermarket-invoice-col">
+            <div class="col-lg-8 d-flex flex-column supermarket-invoice-col">
                 <div class="card shadow-sm h-100 d-flex flex-column border-0 rounded-3 supermarket-invoice-card">
                     
                     <!-- شريط الإدخال والبحث العلوي -->
@@ -159,17 +159,17 @@ if (!isset($action_url)) {
             </div>
 
             <!-- القسم الأيسر - الإعدادات والمعلومات -->
-            <div class="col-lg-4 d-flex flex-column h-100 supermarket-side-col">
+            <div class="col-lg-4 d-flex flex-column supermarket-side-col">
                 <!-- الإعدادات الأساسية (تخفى في السوبر ماركت وتكون افتراضية، لكن نظهرها كمعلومات) -->
-                <div class="card shadow-sm mb-2 rounded-3 border-0">
-                    <div class="card-header bg-dark text-white p-2">
-                        <h6 class="mb-0"><i class="fas fa-cogs me-2"></i>بيانات الفاتورة الأساسية</h6>
+                <div class="card shadow-sm mb-1 rounded-3 border-0 supermarket-invoice-meta flex-shrink-0">
+                    <div class="card-header bg-dark text-white py-1 px-2">
+                        <h6 class="mb-0 small"><i class="fas fa-cogs me-1"></i>بيانات الفاتورة الأساسية</h6>
                     </div>
-                    <div class="card-body p-2 bg-light">
-                        <div class="row g-2">
+                    <div class="card-body py-1 px-2 bg-light">
+                        <div class="row g-1">
                             <!-- المخزن -->
                             <div class="col-6">
-                                <label class="small text-muted fw-bold">المخزن</label>
+                                <label class="supermarket-meta-label">المخزن</label>
                                 <select name="store_id" class="form-select form-select-sm fw-bold" required>
                                     <?php
                                     $resstore = $conn->query("SELECT * FROM `acc_head` WHERE is_stock =1 AND isdeleted = 0;");
@@ -187,7 +187,7 @@ if (!isset($action_url)) {
                             </div>
                             <!-- الموظف -->
                             <div class="col-6">
-                                <label class="small text-muted fw-bold">البائع</label>
+                                <label class="supermarket-meta-label">البائع</label>
                                 <select name="emp_id" class="form-select form-select-sm fw-bold" required>
                                     <?php
                                     $resemp = $conn->query("SELECT * FROM `acc_head` WHERE code LIKE '213%' AND code <> '213' AND is_basic = 0 AND isdeleted = 0;");
@@ -206,7 +206,7 @@ if (!isset($action_url)) {
                             </div>
                             <!-- العميل -->
                             <div class="col-6">
-                                <label class="small text-muted fw-bold">العميل</label>
+                                <label class="supermarket-meta-label">العميل</label>
                                 <select name="acc2_id" class="form-select form-select-sm fw-bold" required>
                                     <?php
                                     $acc_filter = !empty($rowstg['allow_all_accounts']) ? "(code LIKE '122%' OR code LIKE '211%')" : "code LIKE '122%'";
@@ -229,7 +229,7 @@ if (!isset($action_url)) {
                             </div>
                             <!-- الصندوق -->
                             <div class="col-6">
-                                <label class="small text-muted fw-bold">الصندوق</label>
+                                <label class="supermarket-meta-label">الصندوق</label>
                                 <select name="fund_id" class="form-select form-select-sm fw-bold" required>
                                     <?php
                                     if(isset($_GET['edit'])){$rowed = $conn->query("SELECT * FROM ot_head where id = $id")->fetch_assoc();};
@@ -255,23 +255,72 @@ if (!isset($action_url)) {
                     </div>
                 </div>
 
-                <!-- قائمة الأصناف السريعة (اختياري) -->
-                <div class="card shadow-sm flex-grow-1 border-0 rounded-3 d-flex flex-column">
-                    <div class="card-header bg-primary text-white p-2 d-flex justify-content-between align-items-center">
-                        <h6 class="mb-0"><i class="fas fa-tags me-2"></i>الأصناف السريعة المضافة حديثاً</h6>
-                        <span class="badge bg-light text-primary">AJAX</span>
+                <!-- وحدات الكاشير للمس -->
+                <div class="card shadow-sm flex-grow-1 border-0 rounded-3 d-flex flex-column supermarket-cashier-card min-h-0">
+                    <div class="card-header bg-primary text-white py-1 px-2 d-flex justify-content-between align-items-center flex-shrink-0">
+                        <h6 class="mb-0 small"><i class="fas fa-cash-register me-1"></i>وحدات الكاشير</h6>
                     </div>
-                    <div class="card-body p-0 d-flex flex-column flex-grow-1">
-                        <!-- هنا يمكن عرض أزرار للأقسام الرئيسية التي يكثر استخدامها، ولكن سنضع رسالة للتركيز على الباركود -->
-                        <div class="p-4 text-center text-muted d-flex flex-column align-items-center justify-content-center h-100 opacity-50">
-                            <i class="fas fa-barcode fa-4x mb-3 text-secondary"></i>
-                            <h5>نظام السوبر ماركت</h5>
-                            <p class="mb-0">يرجى استخدام قارئ الباركود للإضافة السريعة.</p>
-                            <small class="mt-2 text-primary fw-bold">يدعم باركود الميزان وتعدد الوحدات</small>
+                    <div class="card-body p-2 d-flex flex-column flex-grow-1 position-relative supermarket-cashier-body">
+                        <div id="cashierTouchGrid" class="cashier-touch-grid">
+                            <?php
+                            $cashierUnitsSql = "SELECT m.id, m.iname, m.barcode AS item_barcode, m.market_price,
+                                                       iu.unit_barcode, iu.u_val, iu.price1, iu.price2, iu.price3,
+                                                       COALESCE(u.uname, '') AS unit_name
+                                                FROM item_units iu
+                                                INNER JOIN myitems m ON m.id = iu.item_id AND m.isdeleted = 0
+                                                LEFT JOIN myunits u ON u.id = iu.unit_id
+                                                WHERE iu.is_cashier = 1
+                                                  AND COALESCE(iu.isdeleted, 0) = 0
+                                                ORDER BY m.iname, iu.u_val";
+                            $cashierUnitsRes = @$conn->query($cashierUnitsSql);
+                            $cashierCount = 0;
+                            if ($cashierUnitsRes) {
+                                while ($cu = $cashierUnitsRes->fetch_assoc()) {
+                                    $cashierCount++;
+                                    $touchBarcode = trim((string) ($cu['unit_barcode'] ?? ''));
+                                    if ($touchBarcode === '') {
+                                        $touchBarcode = trim((string) ($cu['item_barcode'] ?? ''));
+                                    }
+                                    $price3 = (float) ($cu['price3'] ?? 0);
+                                    if ($price3 <= 0) {
+                                        $price3 = (float) ($cu['market_price'] ?? 0);
+                                    }
+                                    $touchItem = [
+                                        'id' => (int) $cu['id'],
+                                        'name' => (string) $cu['iname'],
+                                        'barcode' => $touchBarcode,
+                                        'price1' => (float) ($cu['price1'] ?? 0),
+                                        'price2' => (float) ($cu['price2'] ?? 0),
+                                        'price3' => $price3,
+                                        'price' => (float) ($cu['price1'] ?? 0),
+                                        'u_val' => (float) ($cu['u_val'] ?? 1),
+                                        'unit_name' => (string) ($cu['unit_name'] ?? ''),
+                                    ];
+                                    $label = htmlspecialchars($cu['iname'], ENT_QUOTES, 'UTF-8');
+                                    $unitLabel = trim((string) $cu['unit_name']);
+                                    $priceLabel = number_format((float) $touchItem['price1'], 2);
+                            ?>
+                            <button type="button" class="cashier-touch-btn"
+                                    data-item="<?= htmlspecialchars(json_encode($touchItem, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
+                                <span class="cashier-touch-name"><?= $label ?></span>
+                                <?php if ($unitLabel !== '') { ?>
+                                <span class="cashier-touch-unit"><?= htmlspecialchars($unitLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                                <?php } ?>
+                                <span class="cashier-touch-price"><?= $priceLabel ?></span>
+                            </button>
+                            <?php
+                                }
+                            }
+                            if ($cashierCount === 0) {
+                            ?>
+                            <div class="p-3 text-center text-muted d-flex flex-column align-items-center justify-content-center h-100 w-100">
+                                <i class="fas fa-cash-register fa-3x mb-2 opacity-50"></i>
+                                <p class="mb-0 small">لا توجد وحدات كاشير بعد.<br>فعّل أيقونة الكاشير من شاشة الصنف.</p>
+                            </div>
+                            <?php } ?>
                         </div>
-                        
-                        <!-- نافذة نتائج البحث الحي ستظهر هنا فوق المحتوى أو كـ Dropdown -->
-                        <div id="searchResults" class="position-absolute w-100 bg-white border rounded shadow-lg z-3" style="display:none; max-height: 400px; overflow-y: auto; top: 0;"></div>
+
+                        <div id="searchResults" class="position-absolute w-100 bg-white border rounded shadow-lg z-3" style="display:none; max-height: 400px; overflow-y: auto; top: 0; left: 0;"></div>
                     </div>
                 </div>
             </div>
