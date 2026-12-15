@@ -325,6 +325,22 @@ $(document).ready(function() {
         followItemBarcode(($(this).val() || '').trim());
     });
 
+    $('#btnNextBarcode').on('click', function() {
+        var $btn = $(this);
+        if ($btn.prop('disabled')) return;
+        $btn.prop('disabled', true);
+        $.getJSON('ajax/load_items_lazy.php?action=next_barcode')
+            .done(function(d) {
+                if (!d || !d.barcode) return;
+                var next = String(d.barcode);
+                $('#barcode').val(next).trigger('input');
+                validateField('barcode', 'barcode');
+            })
+            .always(function() {
+                $btn.prop('disabled', false);
+            });
+    });
+
     $('#barcode').on('keyup', function() {
         clearTimeout(typingTimer);
         const input = $(this);
