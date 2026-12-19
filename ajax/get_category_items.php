@@ -9,10 +9,14 @@ if (!isset($_GET['category_id'])) {
 
 $category_id = intval($_GET['category_id']);
 $store_id = isset($_GET['store_id']) ? intval($_GET['store_id']) : 0;
-$balance_subquery = $store_id > 0 ? "COALESCE((SELECT SUM(qty_in - qty_out) FROM fat_details WHERE item_id = myitems.id AND det_store = $store_id), 0)" : "0";
-
-$sql = "SELECT id, iname as name, price1, price2, price3, market_price, price1 as price, $balance_subquery as balance FROM myitems WHERE group1 = $category_id AND isdeleted = 0 ORDER BY iname";
-$result = $conn->query($sql);
+$sql = "SELECT id, iname as name, price1, price2, price3, market_price, price1 as price,
+               COALESCE((SELECT SUM(qty_in - qty_out) FROM fat_details
+                         WHERE item_id = myitems.id AND det_store = ? AND isdeleted = 0), 0) as balance
+        FROM myitems WHERE group1 = ? AND isdeleted = 0 ORDER BY iname";
+$stmt = $conn->prepare($sql);
+$stmt->bind_param('ii', $store_id, $category_id);
+$stmt->execute();
+$result = $stmt->get_result();
 
 $items = [];
 if ($result && $result->num_rows > 0) {
