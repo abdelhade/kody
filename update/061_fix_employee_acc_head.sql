@@ -14,7 +14,12 @@ WHERE c.`code` LIKE '213%'
 INSERT INTO `acc_head` (`code`, `aname`, `is_basic`, `rentable`, `is_fund`, `parent_id`, `is_stock`, `secret`, `kind`, `isdeleted`)
 SELECT
     CONCAT('213', LPAD(e.`id`, 4, '0')) AS `code`,
-    e.`name` AS `aname`,
+    -- aname عليه UNIQUE: لو الاسم موجود كحساب تاني (عميل مثلاً) نضيف لاحقة بدل ما التحديث يفشل
+    IF(
+        EXISTS (SELECT 1 FROM `acc_head` x WHERE x.`aname` = e.`name`),
+        CONCAT(TRIM(e.`name`), ' (موظف)'),
+        e.`name`
+    ) AS `aname`,
     0, 0, 0,
     p.`id` AS `parent_id`,
     0, 0, 1, 0

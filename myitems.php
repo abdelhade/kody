@@ -22,8 +22,6 @@ if ($isLazyAjax) {
     }
 
     require_once __DIR__ . '/includes/connect.php';
-    require_once __DIR__ . '/includes/cost_recalculate.php';
-    recalculateAverageCosts($conn);
 
     include('includes/header.php');
     include('includes/navbar.php');
@@ -280,7 +278,7 @@ if (!$isLazyAjax):
                         <a href="deleted_items.php" class="btn btn-outline-danger btn-sm">الاصناف المحذوفه</a>
                         <?php } ?>
                         <?php if (Can::check('items.pricing')) { ?>
-                        <a href="do/recost.php" class="btn btn-secondary btn-sm">اعادة حساب</a>
+                        <button type="button" id="btnRecost" class="btn btn-secondary btn-sm"><i class="fas fa-sync-alt"></i> اعادة حساب</button>
                         <?php } ?>
                     </div>
                 </div>
@@ -526,6 +524,102 @@ if (!$isLazyAjax):
         </div>
     </div>
 </div>
+
+<?php if (Can::check('items.pricing')) { ?>
+<div class="modal fade" id="recostModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">إعادة حساب متوسط التكلفة</h5>
+            </div>
+            <div class="modal-body">
+                <div class="progress mb-2" style="height:22px;">
+                    <div id="recostBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width:0%">0%</div>
+                </div>
+                <div id="recostStatus" class="text-muted small"></div>
+                <div id="recostResult" class="mt-2" style="white-space:pre-line;"></div>
+            </div>
+            <div class="modal-footer" id="recostFooter" style="display:none;">
+                <button type="button" class="btn btn-secondary" id="recostClose">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+$(function() {
+    var steps = [
+        { step: 'costs',    label: 'جاري إعادة حساب متوسط التكلفة والأرباح...', from: 5,  to: 60 },
+        { step: 'journals', label: 'جاري إعادة بناء قيود تكلفة المبيعات...',     from: 60, to: 95 }
+    ];
+    var timer = null;
+
+    function setBar(p, cls) {
+        $('#recostBar').css('width', p + '%').text(Math.round(p) + '%');
+        if (cls) $('#recostBar').removeClass('bg-primary bg-success bg-danger').addClass(cls);
+    }
+
+    // تقدم تقديري أثناء انتظار الخطوة (السيرفر مش بيرجع نسبة فعلية)
+    function creep(from, to) {
+        var cur = from;
+        setBar(cur);
+        clearInterval(timer);
+        timer = setInterval(function() {
+            cur += (to - cur) * 0.05;
+            setBar(cur);
+        }, 300);
+    }
+
+    function finish(ok, msg) {
+        clearInterval(timer);
+        $('#recostBar').removeClass('progress-bar-animated progress-bar-striped');
+        setBar(ok ? 100 : parseFloat($('#recostBar').css('width')) / $('#recostBar').parent().width() * 100, ok ? 'bg-success' : 'bg-danger');
+        $('#recostStatus').text(ok ? 'تم بنجاح' : 'فشلت العملية');
+        $('#recostResult').removeClass('text-success text-danger').addClass(ok ? 'text-success' : 'text-danger').text(msg || '');
+        $('#recostFooter').show();
+    }
+
+    function runStep(i, messages) {
+        if (i >= steps.length) {
+            finish(true, messages.join('\n'));
+            return;
+        }
+        var s = steps[i];
+        $('#recostStatus').text('(' + (i + 1) + '/' + steps.length + ') ' + s.label);
+        creep(s.from, s.to);
+        $.ajax({ url: 'ajax/sp_recost.php', method: 'POST', dataType: 'json', data: { step: s.step } })
+            .done(function(data) {
+                if (data && data.success) {
+                    setBar(s.to);
+                    messages.push(data.message || '');
+                    runStep(i + 1, messages);
+                } else {
+                    finish(false, (data && data.message) || 'حدث خطأ');
+                }
+            })
+            .fail(function(xhr) {
+                var m = 'خطأ في الاتصال بالخادم';
+                try { m = JSON.parse(xhr.responseText).message || m; } catch (e) {}
+                finish(false, m);
+            });
+    }
+
+    $('#btnRecost').on('click', function() {
+        if (!confirm('إعادة حساب متوسط التكلفة وقيود تكلفة المبيعات لكل الأصناف والفواتير بأثر رجعي؟')) return;
+        $('#recostBar').addClass('progress-bar-animated progress-bar-striped');
+        setBar(0, 'bg-primary');
+        $('#recostResult').text('').removeClass('text-success text-danger');
+        $('#recostFooter').hide();
+        $('#recostModal').modal('show');
+        runStep(0, []);
+    });
+
+    $('#recostClose').on('click', function() {
+        $('#recostModal').modal('hide');
+        location.reload();
+    });
+});
+</script>
+<?php } ?>
 
 <script>
 $(document).ready(function() {

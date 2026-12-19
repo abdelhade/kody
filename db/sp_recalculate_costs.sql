@@ -219,6 +219,32 @@ BEGIN
     SET u.cost_price = s.running_cost * u.u_val
     WHERE s.running_cost > 0;
 
+    -- 4.1 ربح الأصناف المعلّمة manual_price_edit: الكيرسور بيستبعدها، فنحسب ربح السطر الأساسي
+    -- من cost_price المسجّل على السطر نفسه (بدل ما يفضل الربح القديم ويتراكم عليه الخطوة 5)
+    UPDATE fat_details fd
+    INNER JOIN myitems m ON m.id = fd.item_id
+    INNER JOIN ot_head h ON h.id = COALESCE(NULLIF(fd.pro_id, 0), fd.fatid)
+    SET fd.profit = CASE
+        WHEN fd.pro_tybe IN (3, 9, 13) THEN
+            (COALESCE(fd.qty_out, 0) * (COALESCE(fd.price, 0) - COALESCE(fd.cost_price, 0))) - COALESCE(fd.discount, 0)
+        WHEN fd.pro_tybe IN (10, 11) AND COALESCE(fd.qty_in, 0) > 0 THEN
+            -((COALESCE(fd.qty_in, 0) * (COALESCE(fd.price, 0) - COALESCE(fd.cost_price, 0))) - COALESCE(fd.discount, 0))
+        ELSE 0
+    END
+    WHERE m.manual_price_edit = 1
+      AND COALESCE(fd.isdeleted, 0) = 0
+      AND COALESCE(h.isdeleted, 0) = 0;
+
+    -- 4.2 تصفير ربح الأسطر اللي الكيرسور مبيحسبش لها ربح (رصيد افتتاحي / مردود بدون كمية داخلة)
+    -- عشان الخطوة 5 تبقى قابلة للتكرار ومتتراكمش على قيمة قديمة
+    UPDATE fat_details fd
+    SET fd.profit = 0
+    WHERE COALESCE(fd.isdeleted, 0) = 0
+      AND (
+            fd.pro_tybe = 14
+            OR (fd.pro_tybe IN (10, 11) AND COALESCE(fd.qty_in, 0) <= 0)
+          );
+
     -- 5. توزيع خصم/إضافات رأس الفاتورة نسبيًا على ربح البنود (بعد حساب ربح السطر الأساسي)
     -- للمبيعات فقط — لا يُخصم من cost_price
     UPDATE fat_details fd
