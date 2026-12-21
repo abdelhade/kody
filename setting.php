@@ -442,6 +442,14 @@ endif;
                       $scaleCfg = kody_scale_config($rowstg);
                       $scaleReady = array_key_exists('scale_enabled', $rowstg);
                       ?>
+                      <?php if (!$scaleReady) { ?>
+                      <div class="col-12">
+                        <div class="alert alert-warning">
+                          <i class="fas fa-weight ml-1"></i> إعدادات أصناف الميزان محتاجة تحديث قاعدة البيانات:
+                          شغّل الملف <code>071_scale_items_settings.sql</code> من تاب "قاعدة البيانات" وبعدين افتح الصفحة تاني.
+                        </div>
+                      </div>
+                      <?php } ?>
                       <?php if ($scaleReady) { ?>
                       <div class="col-12">
                         <div class="card bg-light border p-3 mb-3" style="border-radius: 10px;">
