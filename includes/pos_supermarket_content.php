@@ -12,6 +12,11 @@ $isPosEdit = isset($_GET['edit']);
 // الأزرار تتلف بنفس صلاحية الملف اللي بيفتحه (rbac_routes.php)
 $canPosReturn  = !$isPosEdit && Can::check('pos.return');
 $canPosCredit  = Can::check('pos.credit_sale');
+$canPosDiscount = Can::check('pos.discount');
+// خصم الفاتورة المحفوظ (تعديل فاتورة قديمة) — يفضل محفوظ حتى لو المستخدم معندوش صلاحية الخصم
+$savedHeadDisc = ($isPosEdit && isset($_GET['edit']))
+    ? (float) ($conn->query('SELECT COALESCE(fat_disc, 0) AS d FROM ot_head WHERE id = ' . (int) $_GET['edit'])->fetch_assoc()['d'] ?? 0)
+    : 0.0;
 // العميل المقفول على افتراضي المستخدم مينفعش يتغيّر ولا يتضاف عميل جديد
 $clientLocked  = UserDefaults::isLocked($conn, 'client');
 $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_client_ajax.php');
@@ -73,11 +78,14 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                 <thead class="table-dark sticky-top">
                                     <tr>
                                         <th width="5%" class="text-center">#</th>
-                                        <th width="30%">الصنف</th>
-                                        <th width="10%" class="text-center">الوحدة</th>
-                                        <th width="17%" class="text-center">الكمية</th>
-                                        <th width="14%" class="text-center">السعر</th>
-                                        <th width="17%" class="text-center">الإجمالي</th>
+                                        <th width="<?= $canPosDiscount ? 25 : 30 ?>%">الصنف</th>
+                                        <th width="<?= $canPosDiscount ? 9 : 10 ?>%" class="text-center">الوحدة</th>
+                                        <th width="<?= $canPosDiscount ? 16 : 17 ?>%" class="text-center">الكمية</th>
+                                        <th width="<?= $canPosDiscount ? 12 : 14 ?>%" class="text-center">السعر</th>
+                                        <?php if ($canPosDiscount) { ?>
+                                        <th width="10%" class="text-center" title="قيمة أو نسبة (مثال: 5 أو 10%)">خصم</th>
+                                        <?php } ?>
+                                        <th width="<?= $canPosDiscount ? 16 : 17 ?>%" class="text-center">الإجمالي</th>
                                         <th width="7%" class="text-center">حذف</th>
                                     </tr>
                                 </thead>
@@ -125,8 +133,16 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                                 <input type="number" class="form-control text-center priceInput fw-bold" 
                                                        value="<?= number_format($price, 2, '.', '') ?>" name="itmprice[]" step="any" <?= $lineEdit['price'] ? '' : 'readonly' ?>>
                                             </td>
+                                            <?php $rowDisc = floatval($rowdet['discount'] ?? 0); ?>
+                                            <?php if ($canPosDiscount) { ?>
                                             <td>
-                                                <input type="hidden" name="itmdisc[]" value="0">
+                                                <input type="text" class="form-control text-center lineDiscInput fw-bold" inputmode="decimal" autocomplete="off"
+                                                       placeholder="0" value="<?= $rowDisc > 0 ? htmlspecialchars((string) round($rowDisc, 3)) : '' ?>">
+                                            </td>
+                                            <?php } ?>
+                                            <td>
+                                                <input type="hidden" name="itmdisc[]" value="<?= $rowDisc > 0 ? round($rowDisc, 3) : 0 ?>">
+                                                <input type="hidden" name="itmdisc_pct[]" value="<?= floatval($rowdet['disc_pct'] ?? 0) ?>">
                                                 <input type="text" class="form-control text-center subtotal fw-bold bg-light text-danger fs-5 border-0" 
                                                        <?= $lineEdit['value'] ? '' : 'readonly' ?> value="<?= number_format($subtotal, 2, '.', '') ?>" name="itmval[]">
                                             </td>
@@ -155,14 +171,17 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                             <div class="col-md-5">
                                 <div class="bg-success bg-opacity-10 p-2 rounded border border-success d-flex justify-content-between align-items-center h-100">
                                     <div>
-                                        <small class="text-success fw-bold d-block mb-1">الإجمالي المطلوب</small>
+                                        <small class="text-success fw-bold d-block mb-1">الإجمالي المطلوب
+                                            <span id="head_disc_note" class="text-danger fw-bold d-none"></span>
+                                        </small>
                                         <h2 class="mb-0 text-success fw-bolder" id="net_display" style="font-size: 2.5rem;">0.00</h2>
                                     </div>
                                     <span class="fs-4 text-success fw-bold"> </span>
                                     
                                     <input type="hidden" name="headtotal" id="total" value="0.00">
                                     <input type="hidden" name="headnet" id="net_val" value="0.00">
-                                    <input type="hidden" name="headdisc" id="discount" value="0">
+                                    <input type="hidden" name="headdisc" id="discount" value="<?= $savedHeadDisc > 0 ? round($savedHeadDisc, 2) : 0 ?>">
+                                    <input type="hidden" name="headdisc_pct" id="discount_pct" value="0">
                                     <input name="headplus" type="hidden">
                                 </div>
                             </div>
@@ -384,6 +403,34 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         </div>
                     </div>
 
+                    <?php if ($canPosDiscount) { ?>
+                    <!-- خصم الفاتورة -->
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark"><i class="fas fa-tags me-1"></i> خصم الفاتورة</span>
+                                    <small class="text-muted">الإجمالي قبل الخصم: <strong id="modal_gross_total">0.00</strong></small>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <div class="input-group">
+                                            <span class="input-group-text">%</span>
+                                            <input type="number" class="form-control text-center fw-bold" id="modal_discperc" min="0" max="100" step="0.01" placeholder="نسبة" value="0">
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="fas fa-minus"></i></span>
+                                            <input type="number" class="form-control text-center fw-bold" id="modal_discount" min="0" step="0.01" placeholder="قيمة" value="<?= $savedHeadDisc > 0 ? round($savedHeadDisc, 2) : 0 ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php } ?>
+
                     <!-- العميل + نوع البيع (نقدي / آجل) -->
                     <div class="col-12">
                         <div class="card border-0 shadow-sm">
@@ -442,8 +489,6 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         </select>
                         <input type="number" id="modal_paid_bank" value="0">
                         <select id="payment_bank_id"><option value="" selected></option></select>
-                        <input type="number" id="modal_discperc" value="0">
-                        <input type="number" id="modal_discount" value="0">
                     </div>
                 </div>
             </div>
@@ -530,5 +575,5 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
-<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn]) ?>;</script>
+<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount]) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

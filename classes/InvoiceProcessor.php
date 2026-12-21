@@ -2564,7 +2564,8 @@ class InvoiceProcessor {
 
             [$qtyIn, $qtyOut] = self::resolveLineQty($proTybe, $qty, $uVal);
             $docQty = $qty * $uVal;
-            $detValue = $qty * ($price - $disc);
+            // خصم السطر قيمة إجمالية للسطر (زي واجهة الفواتير والربح): القيمة = الكمية × السعر − الخصم
+            $detValue = ($qty * $price) - $disc;
 
             $costUpdateTypes = $withCrtime
                 ? [self::INVOICE_TYPES['PURCHASE']]

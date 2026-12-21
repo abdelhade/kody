@@ -1,5 +1,7 @@
 $(document).ready(function() {
     let currentQty = 1;
+    // مصدر خصم الفاتورة: 'val' = قيمة، 'pct' = نسبة (آخر حقل اتعدّل)
+    let headDiscSource = 'val';
 
     // Focus on barcode input initially and continually
     $('#barcodeInput').focus();
@@ -228,6 +230,23 @@ $(document).ready(function() {
 
     $('#modal_paid_cash').on('input', refreshChange);
 
+    // خصم الفاتورة من شاشة الدفع: الصافي والمدفوع الافتراضي بيتحدّثوا فوراً
+    function refreshModalAmounts() {
+        $('#modal_net_large').text(getNet().toFixed(2) + '  ');
+        setPaidDefault();
+        applyPayModeUI();
+    }
+    $('#modal_discperc').on('input', function() {
+        headDiscSource = 'pct';
+        updateTotal();
+        refreshModalAmounts();
+    });
+    $('#modal_discount').on('input', function() {
+        headDiscSource = 'val';
+        updateTotal();
+        refreshModalAmounts();
+    });
+
     // تبديل وضع المردود
     function setReturnMode(on) {
         $('#posReturnFlag').val(on ? '1' : '0');
@@ -312,36 +331,65 @@ $(document).ready(function() {
     });
 
     // Dynamic Row Calculations
-    $(document).on('input', '.quantityInput, .priceInput', function() {
-        let row = $(this).closest('tr');
-        let qty = parseFloat(row.find('.quantityInput').val()) || 0;
-        let price = parseFloat(row.find('.priceInput').val()) || 0;
-        let subtotal = qty * price;
-        row.find('.subtotal').val(subtotal.toFixed(2));
+    // خصم السطر: قيمة (5) أو نسبة (10%) من قيمة السطر. بيتخزّن في itmdisc[] كقيمة إجمالية للسطر.
+    function lineDiscount($row, base) {
+        const $input = $row.find('.lineDiscInput');
+        let disc;
+        let pct;
+        if ($input.length) {
+            const raw = ($input.val() || '').toString().trim().replace(',', '.');
+            if (raw.slice(-1) === '%') {
+                pct = parseFloat(raw) || 0;
+                disc = base * pct / 100;
+            } else {
+                disc = parseFloat(raw) || 0;
+                pct = base > 0 ? disc / base * 100 : 0;
+            }
+        } else {
+            // مفيش خانة خصم (مفيش صلاحية): نحافظ على الخصم المحفوظ في فاتورة التعديل
+            disc = parseFloat($row.find('input[name="itmdisc[]"]').val()) || 0;
+            pct = base > 0 ? disc / base * 100 : 0;
+        }
+        disc = Math.min(Math.max(disc, 0), Math.max(base, 0));
+        pct = base > 0 ? Math.min(Math.max(disc / base * 100, 0), 100) : 0;
+        return { disc: disc, pct: pct };
+    }
+
+    // إعادة حساب سطر: الإجمالي = الكمية × السعر − الخصم
+    function recalcRow($row) {
+        const qty = parseFloat($row.find('.quantityInput').val()) || 0;
+        const price = parseFloat($row.find('.priceInput').val()) || 0;
+        const base = qty * price;
+        const d = lineDiscount($row, base);
+        $row.find('input[name="itmdisc[]"]').val(d.disc.toFixed(3));
+        $row.find('input[name="itmdisc_pct[]"]').val(d.pct.toFixed(2));
+        $row.find('.subtotal').val((base - d.disc).toFixed(2));
+    }
+
+    $(document).on('input', '.quantityInput, .priceInput, .lineDiscInput', function() {
+        recalcRow($(this).closest('tr'));
         updateTotal();
     });
 
-    // تغيير القيمة: يعدّل السعر أو الكمية حسب الإعدادات
+    // تغيير القيمة: يعدّل السعر أو الكمية حسب الإعدادات (القيمة = كمية × سعر − خصم)
     const lineEdit = window.KODY_LINE_EDIT || { price: false, value: false, affects: 'price' };
     $(document).on('input', '.subtotal:not([readonly])', function() {
         let row = $(this).closest('tr');
         let value = parseFloat($(this).val()) || 0;
+        let disc = parseFloat(row.find('input[name="itmdisc[]"]').val()) || 0;
         let qtyInput = row.find('.quantityInput');
         let priceInput = row.find('.priceInput');
         if (lineEdit.affects === 'qty') {
             let price = parseFloat(priceInput.val()) || 0;
-            if (price > 0) qtyInput.val(parseFloat((value / price).toFixed(3)));
+            if (price > 0) qtyInput.val(parseFloat(((value + disc) / price).toFixed(3)));
         } else {
             let qty = parseFloat(qtyInput.val()) || 0;
-            if (qty > 0) priceInput.val(parseFloat((value / qty).toFixed(4)));
+            if (qty > 0) priceInput.val(parseFloat(((value + disc) / qty).toFixed(4)));
         }
         updateTotal();
     });
     $(document).on('change', '.subtotal:not([readonly])', function() {
-        let row = $(this).closest('tr');
-        let qty = parseFloat(row.find('.quantityInput').val()) || 0;
-        let price = parseFloat(row.find('.priceInput').val()) || 0;
-        $(this).val((qty * price).toFixed(2));
+        recalcRow($(this).closest('tr'));
         updateTotal();
     });
 
@@ -470,8 +518,7 @@ $(document).ready(function() {
             let qtyInput = existingRow.find('.quantityInput');
             let newQty = parseFloat(qtyInput.val()) + qtyToAdd;
             qtyInput.val(newQty.toFixed(3)); // allow 3 decimals for weights
-            let price = parseFloat(existingRow.find('.priceInput').val()) || 0;
-            existingRow.find('.subtotal').val((newQty * price).toFixed(2));
+            recalcRow(existingRow);
             updateTotal();
         } else {
             let rowCount = table.find('tr').length + 1;
@@ -499,8 +546,12 @@ $(document).ready(function() {
                         <input type="number" class="form-control text-center priceInput fw-bold" 
                                value="${linePrice.toFixed(2)}" name="itmprice[]" step="any" ${lineEdit.price ? '' : 'readonly'}>
                     </td>
+                    ${POS_PERMS.discount ? `<td>
+                        <input type="text" class="form-control text-center lineDiscInput fw-bold" inputmode="decimal" autocomplete="off" placeholder="0">
+                    </td>` : ''}
                     <td>
                         <input type="hidden" name="itmdisc[]" value="0">
+                        <input type="hidden" name="itmdisc_pct[]" value="0">
                         <input type="text" class="form-control text-center subtotal fw-bold bg-light text-danger fs-5 border-0" 
                                ${lineEdit.value ? '' : 'readonly'} value="${subtotal.toFixed(2)}" name="itmval[]">
                     </td>
@@ -605,7 +656,9 @@ $(document).ready(function() {
     // أسطر فاتورة التعديل (جاية من السيرفر)
     $('#itemData tr.item-card-order').each(function() {
         initUnitSelect($(this));
+        recalcRow($(this));
     });
+    updateTotal();
 
     $(document).on('change', '#invoicePriceList', function() {
         $('#itemData tr').each(function() {
@@ -627,9 +680,44 @@ $(document).ready(function() {
             totalQty += parseFloat($(this).val()) || 0;
         });
 
+        // خصم الفاتورة: آخر حقل اتعدّل (نسبة أو قيمة) هو اللي بيحدد
+        let headDisc = 0;
+        let headPct = 0;
+        const $discVal = $('#modal_discount');
+        const $discPct = $('#modal_discperc');
+        if ($discVal.length) {
+            if (headDiscSource === 'pct') {
+                headPct = Math.min(Math.max(parseFloat($discPct.val()) || 0, 0), 100);
+                headDisc = total * headPct / 100;
+            } else {
+                headDisc = Math.max(parseFloat($discVal.val()) || 0, 0);
+            }
+        } else {
+            // مفيش صلاحية خصم: نحافظ على خصم الفاتورة المحفوظ (فاتورة التعديل)
+            headDisc = Math.max(parseFloat($('#discount').val()) || 0, 0);
+        }
+        headDisc = Math.min(headDisc, Math.max(total, 0));
+        headPct = total > 0 ? headDisc / total * 100 : 0;
+        if ($discVal.length) {
+            if (headDiscSource === 'pct') {
+                $discVal.val(headDisc ? headDisc.toFixed(2) : 0);
+            } else {
+                $discPct.val(headPct ? headPct.toFixed(2) : 0);
+                if (headDisc !== (parseFloat($discVal.val()) || 0)) {
+                    $discVal.val(headDisc.toFixed(2)); // اتقصّ لحد إجمالي الفاتورة
+                }
+            }
+        }
+        const net = total - headDisc;
+
         $('#total').val(total.toFixed(2));
-        $('#net_val').val(total.toFixed(2));
-        $('#net_display').text(total.toFixed(2));
+        $('#discount').val(headDisc.toFixed(2));
+        $('#discount_pct').val(headPct.toFixed(2));
+        $('#net_val').val(net.toFixed(2));
+        $('#net_display').text(net.toFixed(2));
+        $('#head_disc_note').text(headDisc > 0 ? '(بعد خصم ' + headDisc.toFixed(2) + ')' : '')
+            .toggleClass('d-none', !(headDisc > 0));
+        $('#modal_gross_total').text(total.toFixed(2));
         $('#total_qty_display').text(totalQty.toFixed(2));
         
         // update row numbers

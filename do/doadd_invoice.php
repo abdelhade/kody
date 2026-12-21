@@ -343,6 +343,42 @@ if ($cashPartyError) {
     invoice_fail($cashPartyError);
 }
 
+// خصم الصنف / خصم الفاتورة في الكاشير: سلامة القيم + صلاحية pos.discount
+if (!$isBarcodePrintDoc && ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['POS'] || $isPosReturn)) {
+    $lineDiscSum = 0.0;
+    foreach (InvoiceProcessor::linesFromPost($_POST) as $discLine) {
+        $lineBase = $discLine['qty'] * $discLine['price'];
+        if ($discLine['disc'] < -0.0001 || $discLine['disc'] > $lineBase + 0.01) {
+            invoice_fail('خصم الصنف غير صحيح — لازم يكون بين صفر وقيمة السطر');
+        }
+        $lineDiscSum += max(0.0, $discLine['disc']);
+    }
+    if ($headdisc < -0.0001 || $headdisc > $headtotal + 0.01) {
+        invoice_fail('خصم الفاتورة غير صحيح — لازم يكون بين صفر وإجمالي الفاتورة');
+    }
+
+    $newDiscTotal = round($lineDiscSum + max(0.0, $headdisc), 2);
+    if ($newDiscTotal > 0.005 && !Can::check('pos.discount')) {
+        $oldDiscTotal = 0.0;
+        if ($edit_id_early > 0) {
+            // التعديل مسموح طالما الخصم ماتزودش عن اللي كان محفوظ
+            $stmtOldDisc = $conn->prepare(
+                'SELECT COALESCE(h.fat_disc, 0) + COALESCE((SELECT SUM(d.discount) FROM fat_details d WHERE d.pro_id = h.id AND d.isdeleted = 0), 0) AS total_disc
+                 FROM ot_head h WHERE h.id = ? LIMIT 1'
+            );
+            if ($stmtOldDisc) {
+                $stmtOldDisc->bind_param('i', $edit_id_early);
+                $stmtOldDisc->execute();
+                $oldDiscTotal = (float) ($stmtOldDisc->get_result()->fetch_assoc()['total_disc'] ?? 0);
+                $stmtOldDisc->close();
+            }
+        }
+        if ($newDiscTotal > round($oldDiscTotal, 2) + 0.005) {
+            invoice_fail('غير مسموح لك بعمل خصم من الكاشير');
+        }
+    }
+}
+
 // بيع آجل من الكاشير: المدفوع أقل من الصافي = الباقي على حساب العميل
 if ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['POS'] && !$is_pending_table_order) {
     $creditRemaining = round($headnet - ($paid_cash + $paid_bank), 2);
