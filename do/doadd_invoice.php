@@ -56,7 +56,16 @@ if ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['MANUFACTURING']) {
     invoice_fail('أمر التصنيع يتحفظ من شاشة التصنيع');
 }
 $edit_id_early = isset($_REQUEST['edit_id']) ? intval($_REQUEST['edit_id']) : 0;
-if ($pro_tybe > 0) {
+// مردود كاشير: مردود مبيعات (11) جاي من شاشة الكاشير — صلاحيته pos.return مش sales_returns.add
+$isPosReturn = (
+    $pro_tybe === InvoiceProcessor::INVOICE_TYPES['SALES_RETURN']
+    && $edit_id_early <= 0
+    && (string) ($_POST['pos_return'] ?? '') === '1'
+);
+if ($isPosReturn) {
+    Can::authorize('pos.use');
+    Can::authorize('pos.return');
+} elseif ($pro_tybe > 0) {
     Can::authorize(InvoiceProcessor::permissionFor($pro_tybe, $edit_id_early > 0 ? 'edit' : 'add'));
 }
 UserDefaults::enforceInvoice($conn, $_POST, $pro_tybe);
@@ -332,6 +341,29 @@ $cashPartyError = $isBarcodePrintDoc
     : InvoiceProcessor::validateCashPartyPayment($conn, $pro_tybe, $acc2_id, $paid_cash + $paid_bank, $headnet);
 if ($cashPartyError) {
     invoice_fail($cashPartyError);
+}
+
+// بيع آجل من الكاشير: المدفوع أقل من الصافي = الباقي على حساب العميل
+if ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['POS'] && !$is_pending_table_order) {
+    $creditRemaining = round($headnet - ($paid_cash + $paid_bank), 2);
+    if ($creditRemaining >= 0.01) {
+        if (!Can::check('pos.credit_sale')) {
+            invoice_fail('غير مسموح لك بالبيع الآجل من الكاشير — المبلغ المدفوع أقل من الصافي');
+        }
+        $stmtCredit = $conn->prepare('SELECT aname, cash_only FROM acc_head WHERE id = ? LIMIT 1');
+        if ($stmtCredit) {
+            $stmtCredit->bind_param('i', $acc2_id);
+            $stmtCredit->execute();
+            $creditAccount = $stmtCredit->get_result()->fetch_assoc();
+            $stmtCredit->close();
+            if (!$creditAccount) {
+                invoice_fail('العميل غير موجود');
+            }
+            if (InvoiceProcessor::isCashPartyAccount($creditAccount)) {
+                invoice_fail('الحساب "' . $creditAccount['aname'] . '" تعامل نقدي فقط — لا يقبل البيع الآجل');
+            }
+        }
+    }
 }
 
 
@@ -888,7 +920,7 @@ if ($submit == 'print') {
         exit;
     }
     // For save action, redirect back to POS for POS invoices, or to sales page for others
-    if ($pro_tybe == InvoiceProcessor::INVOICE_TYPES['POS']) {
+    if ($pro_tybe == InvoiceProcessor::INVOICE_TYPES['POS'] || $isPosReturn) {
         error_log('Redirecting to POS page');
         
         // التحقق من طلب القفل بعد الحفظ
@@ -942,7 +974,7 @@ if ($submit == 'print') {
         InvoiceProcessor::INVOICE_TYPES['BARCODE_PRINT'] => '../sales.php?q=barcode_print',
     ];
     
-    $redirect = $redirects[$pro_tybe] ?? '../sales.php';
+    $redirect = $isPosReturn ? $posDefaultPage : ($redirects[$pro_tybe] ?? '../sales.php');
     $redirect .= (strpos($redirect, '?') !== false ? '&' : '?') . 'success=1';
     error_log('Redirecting to default: ' . $redirect);
     error_log('Header: Location: ' . $redirect);

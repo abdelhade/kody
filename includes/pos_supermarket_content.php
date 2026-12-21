@@ -6,6 +6,14 @@ if (!class_exists('InvoiceProcessor')) {
     require_once __DIR__ . '/../classes/InvoiceProcessor.php';
 }
 $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYPES['POS'], $rowstg ?? []);
+
+$isPosEdit = isset($_GET['edit']);
+// الأزرار تتلف بنفس صلاحية الملف اللي بيفتحه (rbac_routes.php)
+$canPosReturn  = !$isPosEdit && Can::check('pos.return');
+$canPosCredit  = Can::check('pos.credit_sale');
+// العميل المقفول على افتراضي المستخدم مينفعش يتغيّر ولا يتضاف عميل جديد
+$clientLocked  = UserDefaults::isLocked($conn, 'client');
+$canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_client_ajax.php');
 ?>
 <!-- Main Content -->
 <form action="<?= $action_url ?>" method="post" id="posForm" class="h-100 d-flex flex-column m-0">
@@ -18,7 +26,8 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                     <!-- شريط الإدخال والبحث العلوي -->
                     <div class="card-header bg-white border-bottom p-2 d-flex gap-2">
                         <!-- Hidden Fields -->
-                        <input type="hidden" name="pro_tybe" value="9">
+                        <input type="hidden" name="pro_tybe" id="posProTybe" value="9">
+                        <input type="hidden" name="pos_return" id="posReturnFlag" value="0">
                         <input type="hidden" name="pro_serial" value="0">
                         <input type="hidden" name="pro_id" value="1">
                         <input type="hidden" name="age" value="1"> <!-- تيك اواي افتراضي -->
@@ -44,10 +53,20 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                             InvoiceProcessor::echoPriceListSelect($conn, $posListId, 'form-select form-select-sm');
                             ?>
                         </div>
+                        <?php if ($canPosReturn) { ?>
+                        <div class="d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-danger fw-bold" id="btnReturnMode" title="تحويل الفاتورة إلى مردود كاشير">
+                                <i class="fas fa-undo-alt me-1"></i> مردود
+                            </button>
+                        </div>
+                        <?php } ?>
                     </div>
 
                     <!-- جدول الفاتورة (كبير وواضح) -->
                     <div class="card-body p-0 d-flex flex-column supermarket-invoice-body">
+                        <div id="returnBanner" class="bg-danger text-white text-center fw-bold py-1 d-none">
+                            <i class="fas fa-undo-alt me-1"></i> وضع مردود كاشير — الأصناف هترجع للمخزن
+                        </div>
                         <div class="table-responsive flex-grow-1" id="itemDataContainer">
                             <table class="table table-hover table-striped table-bordered mb-0 align-middle supermarket-table">
                                 <thead class="table-dark sticky-top">
@@ -208,7 +227,8 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                             <!-- العميل -->
                             <div class="col-6">
                                 <label class="supermarket-meta-label">العميل</label>
-                                <select name="acc2_id" class="form-select form-select-sm fw-bold" required>
+                                <div class="input-group input-group-sm flex-nowrap">
+                                <select name="acc2_id" id="posClientSelect" class="form-select form-select-sm fw-bold" required>
                                     <?php
                                     $acc_filter = !empty($rowstg['allow_all_accounts']) ? "(code LIKE '122%' OR code LIKE '211%')" : "code LIKE '122%'";
                                     $resclient = $conn->query("SELECT * FROM `acc_head` WHERE $acc_filter AND is_basic = 0 AND isdeleted = 0 ORDER BY aname;");
@@ -224,9 +244,13 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                                         $isSup = (!empty($rowstg['allow_all_accounts']) && strpos((string)$rowclient['code'], '211') === 0);
                                         $displayName = htmlspecialchars($rowclient['aname']) . ($isSup ? ' (مورد)' : '');
                                     ?>
-                                    <option <?= $selected ?> value="<?= $rowclient['id'] ?>" data-price-list="<?= max(1, (int) ($rowclient['price_list'] ?? 1)) ?>"><?= $displayName ?></option>
+                                    <option <?= $selected ?> value="<?= $rowclient['id'] ?>" data-cash-only="<?= !empty($rowclient['cash_only']) ? 1 : 0 ?>" data-price-list="<?= max(1, (int) ($rowclient['price_list'] ?? 1)) ?>"><?= $displayName ?></option>
                                     <?php } ?>
                                 </select>
+                                <?php if ($canAddPosClient) { ?>
+                                <button type="button" class="btn btn-success" id="btnNewPosClient" data-bs-toggle="modal" data-bs-target="#newClientModal" title="عميل جديد" aria-label="عميل جديد"><i class="fas fa-plus"></i></button>
+                                <?php } ?>
+                                </div>
                             </div>
                             <!-- الصندوق -->
                             <div class="col-6">
@@ -350,8 +374,29 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                     <div class="col-12">
                         <div class="card border-0 shadow-sm bg-success bg-opacity-10">
                             <div class="card-body py-4 text-center">
-                                <h5 class="text-success fw-bold mb-2">المبلغ المطلوب للدفع</h5>
+                                <h5 class="text-success fw-bold mb-2" id="modal_net_title">المبلغ المطلوب للدفع</h5>
                                 <h1 class="display-3 fw-bolder text-success mb-0" id="modal_net_large">0.00  </h1>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- العميل + نوع البيع (نقدي / آجل) -->
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark"><i class="fas fa-user me-1"></i> العميل:</span>
+                                    <span class="fw-bolder text-primary fs-5" id="modal_client_name">—</span>
+                                </div>
+                                <div class="btn-group w-100" role="group" aria-label="نوع الدفع">
+                                    <input type="radio" class="btn-check" name="pay_mode" id="payModeCash" value="cash" autocomplete="off" checked>
+                                    <label class="btn btn-outline-success fw-bold" for="payModeCash" id="payModeCashLabel"><i class="fas fa-money-bill-wave me-1"></i> نقدي</label>
+                                    <?php if ($canPosCredit || $canPosReturn) { ?>
+                                    <input type="radio" class="btn-check" name="pay_mode" id="payModeCredit" value="credit" autocomplete="off">
+                                    <label class="btn btn-outline-warning fw-bold" for="payModeCredit" id="payModeCreditLabel"><i class="fas fa-book me-1"></i> آجل (على حساب العميل)</label>
+                                    <?php } ?>
+                                </div>
+                                <small class="text-danger d-block mt-2 d-none" id="payModeWarn"></small>
                             </div>
                         </div>
                     </div>
@@ -360,7 +405,7 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                     <div class="col-12">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body p-4">
-                                <h5 class="fw-bold text-dark mb-3">المبلغ المدفوع (نقدياً)</h5>
+                                <h5 class="fw-bold text-dark mb-3" id="modal_paid_title">المبلغ المدفوع (نقدياً)</h5>
                                 <div class="input-group input-group-lg">
                                     <span class="input-group-text bg-primary text-white"><i class="fas fa-money-bill-wave"></i></span>
                                     <input class="form-control text-center fw-bolder fs-2" type="number" 
@@ -375,7 +420,7 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
                     <div class="col-12">
                         <div class="card border-0 shadow-sm bg-danger bg-opacity-10">
                             <div class="card-body p-3 text-center">
-                                <h6 class="text-danger fw-bold mb-1">الباقي للعميل (الصرف)</h6>
+                                <h6 class="text-danger fw-bold mb-1" id="modal_change_title">الباقي للعميل (الصرف)</h6>
                                 <h2 class="fw-bolder text-danger mb-0" id="modal_change">0.00  </h2>
                             </div>
                         </div>
@@ -416,6 +461,41 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
     <button type="button" class="qty-frac" data-qty="0.333">1/3</button>
 </div>
 
+<?php if ($canAddPosClient) { ?>
+<!-- Modal عميل جديد -->
+<div class="modal fade" id="newClientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>عميل جديد</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="newClientForm" autocomplete="off">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" for="newClientName">اسم العميل <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="newClientName" name="name" required maxlength="150">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" for="newClientPhone">الهاتف</label>
+                        <input type="text" class="form-control" id="newClientPhone" name="phone" maxlength="30">
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label fw-bold" for="newClientAddress">العنوان</label>
+                        <input type="text" class="form-control" id="newClientAddress" name="address" maxlength="255">
+                    </div>
+                    <div class="text-danger small mt-2 d-none" id="newClientError"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success fw-bold" id="newClientSave"><i class="fas fa-save me-1"></i> حفظ واختيار</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php } ?>
+
 <!-- Modal إغلاق الشيفت -->
 <div class="modal fade" id="closeShiftModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -441,4 +521,5 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
+<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn]) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>
