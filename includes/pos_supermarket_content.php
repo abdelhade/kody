@@ -445,9 +445,14 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
             </div>
             <div class="modal-footer bg-white border-top p-3 d-flex justify-content-between">
                 <button type="button" class="btn btn-secondary btn-lg px-4" data-bs-dismiss="modal">إلغاء</button>
-                <button type="button" id="btn_save_print" class="btn btn-success btn-lg px-5 fw-bold" onclick="submitSupermarketPOS('cash');">
-                    <i class="fas fa-print me-2"></i> حفظ وطباعة (Enter)
-                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" id="btn_save" class="btn btn-primary btn-lg px-4 fw-bold" onclick="submitSupermarketPOS('save');">
+                        <i class="fas fa-save me-2"></i> حفظ (Enter)
+                    </button>
+                    <button type="button" id="btn_save_print" class="btn btn-success btn-lg px-4 fw-bold" onclick="submitSupermarketPOS('cash');">
+                        <i class="fas fa-print me-2"></i> حفظ + طباعة
+                    </button>
+                </div>
             </div>
         </div>
     </div>

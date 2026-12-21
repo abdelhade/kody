@@ -240,9 +240,12 @@ $(document).ready(function() {
             .html(on
                 ? '<i class="fas fa-undo-alt me-1"></i> إلغاء المردود'
                 : '<i class="fas fa-undo-alt me-1"></i> مردود');
+        $('#btn_save').html(on
+            ? '<i class="fas fa-save me-2"></i> حفظ المردود (Enter)'
+            : '<i class="fas fa-save me-2"></i> حفظ (Enter)');
         $('#btn_save_print').html(on
-            ? '<i class="fas fa-print me-2"></i> حفظ المردود وطباعة (Enter)'
-            : '<i class="fas fa-print me-2"></i> حفظ وطباعة (Enter)');
+            ? '<i class="fas fa-print me-2"></i> حفظ المردود + طباعة'
+            : '<i class="fas fa-print me-2"></i> حفظ + طباعة');
     }
 
     $('#btnReturnMode').on('click', function() {
