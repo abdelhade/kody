@@ -10,9 +10,70 @@
 require_once __DIR__ . '/item_unit_sync.php';
 
 /**
+ * اسم الوحدة الفعلي للصنف (حتى الوحدة الأساسية) لعرضه في عمود "الوحدة".
+ * unit_name بيتفضّى للوحدة الأساسية عمداً، فنقراه من item_units بالصنف والمعامل.
+ */
+function kody_pos_unit_label(mysqli $conn, int $itemId, $uVal = 1, string $unitName = ''): string
+{
+    $unitName = trim($unitName);
+    if ($unitName !== '' && $unitName !== 'وحدة فرعية') {
+        return $unitName;
+    }
+    if ($itemId < 1) {
+        return '';
+    }
+    $uVal = (float) $uVal;
+    if ($uVal <= 0) {
+        $uVal = 1.0;
+    }
+    $stmt = $conn->prepare(
+        "SELECT COALESCE(u.uname, '') AS uname
+         FROM item_units iu
+         LEFT JOIN myunits u ON u.id = iu.unit_id
+         WHERE iu.item_id = ? AND ABS(iu.u_val - ?) < 0.0001
+           AND COALESCE(iu.isdeleted, 0) = 0
+         ORDER BY iu.id
+         LIMIT 1"
+    );
+    if (!$stmt) {
+        return $unitName;
+    }
+    $stmt->bind_param('id', $itemId, $uVal);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    $label = trim((string) ($row['uname'] ?? ''));
+
+    return $label !== '' ? $label : $unitName;
+}
+
+/** @param array<string, mixed> $item @return array<string, mixed> */
+function kody_pos_with_unit_label(mysqli $conn, array $item): array
+{
+    $item['unit_label'] = kody_pos_unit_label(
+        $conn,
+        (int) ($item['id'] ?? 0),
+        $item['u_val'] ?? 1,
+        (string) ($item['unit_name'] ?? '')
+    );
+
+    return $item;
+}
+
+/**
  * @return array<string, mixed>|null
  */
 function kody_pos_lookup_barcode(mysqli $conn, string $barcode): ?array
+{
+    $item = kody_pos_lookup_barcode_raw($conn, $barcode);
+
+    return $item === null ? null : kody_pos_with_unit_label($conn, $item);
+}
+
+/**
+ * @return array<string, mixed>|null
+ */
+function kody_pos_lookup_barcode_raw(mysqli $conn, string $barcode): ?array
 {
     $barcode = trim($barcode);
     if ($barcode === '') {

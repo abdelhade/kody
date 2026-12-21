@@ -486,8 +486,8 @@ $(document).ready(function() {
                         <input type="hidden" class="barcode" value="${item.barcode}">
                         <input type="hidden" name="u_val[]" value="${item.u_val || 1}">
                         <span class="fw-bold fs-6">${item.name}</span>
-                        ${item.unit_name ? `<br><small class="text-primary">${item.unit_name}</small>` : ''}
                     </td>
+                    <td class="text-center unit-cell fw-bold text-primary">${item.unit_label || item.unit_name || ''}</td>
                     <td>
                         <div class="qty-cell">
                             <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
@@ -511,8 +511,101 @@ $(document).ready(function() {
             `;
             table.prepend(html); // add to top
             updateTotal();
+            initUnitSelect(table.find('tr.item-card-order').first());
         }
     }
+
+    // ==========================================
+    // تغيير وحدة الصنف في سطر الفاتورة
+    // ==========================================
+    const unitsCache = {};
+
+    function fetchItemUnits(itemId) {
+        if (!unitsCache[itemId]) {
+            unitsCache[itemId] = $.getJSON('ajax/item_units.php', { item_id: itemId }).then(
+                function(res) { return (res && res.success) ? res.units : []; },
+                function() { delete unitsCache[itemId]; return []; }
+            );
+        }
+        return unitsCache[itemId];
+    }
+
+    function rowUVal($row) {
+        return parseFloat($row.find('input[name="u_val[]"]').val()) || 1;
+    }
+
+    // لو الصنف له أكتر من وحدة نحوّل خلية الوحدة لقائمة اختيار
+    function initUnitSelect($row) {
+        const itemId = $row.find('input[name="itmname[]"]').val();
+        if (!itemId) return;
+        fetchItemUnits(itemId).done(function(units) {
+            if (!units || units.length < 2) return;
+            const current = rowUVal($row);
+            const $cell = $row.find('td.unit-cell');
+            const $sel = $('<select class="form-select form-select-sm unit-select fw-bold text-primary" style="min-width:90px;"></select>');
+            let matched = false;
+            units.forEach(function(u) {
+                const $opt = $('<option>').val(u.u_val).text(u.name).data('unit', u);
+                if (Math.abs(u.u_val - current) < 0.0001) {
+                    $opt.prop('selected', true);
+                    matched = true;
+                }
+                $sel.append($opt);
+            });
+            if (!matched) {
+                $sel.prepend($('<option>').val(current).text($cell.text().trim() || ('× ' + current)).prop('selected', true));
+            }
+            $cell.empty().append($sel);
+        });
+    }
+
+    $(document).on('change', '.unit-select', function() {
+        const $row = $(this).closest('tr');
+        const u = $(this).find('option:selected').data('unit');
+        if (!u) return;
+
+        const itemId = $row.find('input[name="itmname[]"]').val();
+        const oldUVal = rowUVal($row);
+        const oldPrice = parseFloat($row.find('.priceInput').val()) || 0;
+        const qty = parseFloat($row.find('.quantityInput').val()) || 0;
+
+        // نفس الصنف بنفس الوحدة موجود في سطر تاني: ندمج الكمية فيه
+        const $dup = $('#itemData tr.item-card-order').not($row).filter(function() {
+            return $(this).find('input[name="itmname[]"]').val() === itemId
+                && Math.abs(rowUVal($(this)) - u.u_val) < 0.0001;
+        }).first();
+        if ($dup.length) {
+            const $dupQty = $dup.find('.quantityInput');
+            const newQty = (parseFloat($dupQty.val()) || 0) + qty;
+            $dupQty.val(newQty.toFixed(3));
+            $dup.find('.quantityInput').trigger('input');
+            $row.remove();
+            updateTotal();
+            $('#barcodeInput').focus();
+            return;
+        }
+
+        $row.find('input[name="u_val[]"]').val(u.u_val);
+        if (u.barcode) {
+            $row.find('input.barcode').val(u.barcode);
+            $row.attr('data-itemid', u.barcode);
+        }
+        $row.attr({ 'data-price1': u.price1, 'data-price2': u.price2, 'data-price3': u.price3 });
+        $row.data({ price1: u.price1, price2: u.price2, price3: u.price3 });
+
+        let price = priceFromValues(u.price1, u.price2, u.price3, selectedInvoicePriceList());
+        if (!(price > 0) && oldUVal > 0) {
+            // الوحدة الجديدة مالهاش سعر: نحسبه بنسبة المعامل من سعر الوحدة القديمة
+            price = oldPrice / oldUVal * u.u_val;
+        }
+        $row.find('.priceInput').val(price.toFixed(2)).trigger('input');
+        $('#barcodeInput').focus();
+    });
+
+    // أسطر فاتورة التعديل (جاية من السيرفر)
+    $('#itemData tr.item-card-order').each(function() {
+        initUnitSelect($(this));
+    });
 
     $(document).on('change', '#invoicePriceList', function() {
         $('#itemData tr').each(function() {

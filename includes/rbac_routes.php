@@ -186,6 +186,7 @@ return [
     'get/reduce_remain.php'              => $itemLookup,
     'get/get_price1.php'                 => $itemLookup,
     'ajax/last_sale_price.php'           => $itemLookup,
+    'ajax/item_units.php'                => $itemLookup,
 
     // ===== الفواتير (النوع من البارامتر أو من قاعدة البيانات) =====
     // الإضافة بـ ?q=، والتعديل بـ ?e= (النوع من الفاتورة نفسها جوه sales.php)

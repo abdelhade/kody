@@ -38,7 +38,7 @@ if ($term !== '') {
         $stmt->execute();
         $result = $stmt->get_result();
         while ($row = $result->fetch_assoc()) {
-            $row = kody_pos_normalize_lookup_row($row, false);
+            $row = kody_pos_with_unit_label($conn, kody_pos_normalize_lookup_row($row, false));
             $exists = false;
             foreach ($items as $it) {
                 if ((string) $it['id'] === (string) $row['id']) {

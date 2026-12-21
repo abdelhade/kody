@@ -72,6 +72,7 @@ switch ($type) {
     case 'items':
     case 'myitems':
         $search = trim((string)($_GET['search'] ?? $_POST['search'] ?? ''));
+        $barcodeQ = trim((string)($_GET['barcode'] ?? $_POST['barcode'] ?? ''));
         $g1 = (int)($_GET['group1'] ?? $_POST['group1'] ?? 0);
         $g2 = (int)($_GET['group2'] ?? $_POST['group2'] ?? 0);
         $all = (int)($_GET['all'] ?? $_POST['all'] ?? 0);
@@ -87,6 +88,16 @@ switch ($type) {
                         $where .= " AND (i.iname LIKE '%$kw%' OR i.barcode LIKE '%$kw%' OR i.code LIKE '%$kw%' OR i.info LIKE '%$kw%')";
                     }
                 }
+            }
+            if ($barcodeQ !== '') {
+                $bcEsc = $conn->real_escape_string($barcodeQ);
+                $where .= " AND (i.barcode = '$bcEsc'"
+                    . " OR EXISTS (SELECT 1 FROM item_units iu2 WHERE iu2.item_id = i.id AND COALESCE(iu2.isdeleted, 0) = 0 AND iu2.unit_barcode = '$bcEsc')";
+                $hasBarcodesTbl = $conn->query("SHOW TABLES LIKE 'barcodes'");
+                if ($hasBarcodesTbl && $hasBarcodesTbl->num_rows > 0) {
+                    $where .= " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = i.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode = '$bcEsc')";
+                }
+                $where .= ")";
             }
             if ($g1 > 0) {
                 $where .= " AND i.group1 = $g1";
@@ -181,7 +192,7 @@ switch ($type) {
             ];
         }
 
-        $filterNote = ($all || ($search === '' && $g1 === 0 && $g2 === 0)) ? 'كامل دليل الأصناف (بدون حدود)' : 'أصناف محددة بالبحث (بدون حدود)';
+        $filterNote = ($all || ($search === '' && $barcodeQ === '' && $g1 === 0 && $g2 === 0)) ? 'كامل دليل الأصناف (بدون حدود)' : 'أصناف محددة بالبحث (بدون حدود)';
 
         KodyExcelExporter::download('دليل_الأصناف.xlsx', $headers, $rows, [
             'title' => 'دليل الأصناف والأسعار (SQL) - ' . $filterNote,

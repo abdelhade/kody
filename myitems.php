@@ -31,6 +31,7 @@ if ($isLazyAjax) {
 require_once __DIR__ . '/includes/item_unit_sync.php';
 
 $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
+$barcodeQ = isset($_GET['barcode']) ? trim((string)$_GET['barcode']) : '';
 $group1 = isset($_GET['group1']) ? (int)$_GET['group1'] : 0;
 $group2 = isset($_GET['group2']) ? (int)$_GET['group2'] : 0;
 $filterStoreId = isset($_GET['store_id']) ? (int) $_GET['store_id'] : 0;
@@ -73,6 +74,20 @@ if ($search !== '') {
     if (!empty($conditions)) {
         $whereSql = " AND " . implode(" AND ", $conditions);
     }
+}
+
+// بحث بالباركود (مطابقة تامة): باركود الصنف أو باركود وحدة أو باركود إضافي
+if ($barcodeQ !== '') {
+    $barcodeSql = "(barcode = ? OR EXISTS (SELECT 1 FROM item_units iu WHERE iu.item_id = myitems.id AND COALESCE(iu.isdeleted, 0) = 0 AND iu.unit_barcode = ?)";
+    $params[] = $barcodeQ;
+    $params[] = $barcodeQ;
+    $types .= 'ss';
+    if (kody_barcodes_unit_ready($conn)) {
+        $barcodeSql .= " OR EXISTS (SELECT 1 FROM barcodes xb WHERE xb.item_id = myitems.id AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode = ?)";
+        $params[] = $barcodeQ;
+        $types .= 's';
+    }
+    $whereSql .= " AND " . $barcodeSql . ")";
 }
 
 if ($group1 > 0) {
@@ -234,6 +249,7 @@ if (!$isLazyAjax):
                 <div class="col-md-7">
                     <div class="d-flex align-items-center flex-nowrap" style="gap:6px;">
                         <input type="text" id="search" class="form-control form-control-sm frst" style="min-width:140px; flex:1.4;" placeholder="بحث..." value="<?= htmlspecialchars($search) ?>">
+                        <input type="text" id="search_barcode" class="form-control form-control-sm" style="min-width:120px; flex:1;" placeholder="بحث بالباركود" autocomplete="off" title="مطابقة تامة لباركود الصنف أو الوحدة أو الباركود الإضافي" value="<?= htmlspecialchars($barcodeQ) ?>">
                         <select id="filter_store" class="form-control form-control-sm" style="min-width:110px; flex:1;" title="المخزن">
                             <option value="0">كل المخازن</option>
                             <?php foreach ($storesList as $st): ?>
@@ -698,6 +714,7 @@ $(document).ready(function() {
     
     function myitemsFilterQuery(extra) {
         var q = 'search=' + encodeURIComponent($.trim($('#search').val() || ''))
+            + '&barcode=' + encodeURIComponent($.trim($('#search_barcode').val() || ''))
             + '&group1=' + ($('#filter_group1').val() || 0)
             + '&group2=' + ($('#filter_group2').val() || 0)
             + '&store_id=' + ($('#filter_store').val() || 0);
@@ -727,7 +744,7 @@ $(document).ready(function() {
     });
 
     // منع الإرسال التلقائي للنموذج عند الضغط على Enter في مربع البحث وتفعيل البحث
-    $('#search').on('keypress', function(e) {
+    $('#search, #search_barcode').on('keypress', function(e) {
         if (e.which === 13) {
             e.preventDefault();
             triggerSearch();

@@ -5,6 +5,7 @@ if (!isset($action_url)) {
 if (!class_exists('InvoiceProcessor')) {
     require_once __DIR__ . '/../classes/InvoiceProcessor.php';
 }
+require_once __DIR__ . '/pos_barcode_lookup.php';
 $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYPES['POS'], $rowstg ?? []);
 
 $isPosEdit = isset($_GET['edit']);
@@ -72,11 +73,12 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                 <thead class="table-dark sticky-top">
                                     <tr>
                                         <th width="5%" class="text-center">#</th>
-                                        <th width="35%">الصنف</th>
-                                        <th width="18%" class="text-center">الكمية</th>
-                                        <th width="15%" class="text-center">السعر</th>
-                                        <th width="20%" class="text-center">الإجمالي</th>
-                                        <th width="10%" class="text-center">حذف</th>
+                                        <th width="30%">الصنف</th>
+                                        <th width="10%" class="text-center">الوحدة</th>
+                                        <th width="17%" class="text-center">الكمية</th>
+                                        <th width="14%" class="text-center">السعر</th>
+                                        <th width="17%" class="text-center">الإجمالي</th>
+                                        <th width="7%" class="text-center">حذف</th>
                                     </tr>
                                 </thead>
                                 <tbody id="itemData">
@@ -111,6 +113,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                                 <input type="hidden" name="u_val[]" value="<?= $u_val ?>">
                                                 <span class="fw-bold fs-6"><?= htmlspecialchars($item_name) ?></span>
                                             </td>
+                                            <td class="text-center unit-cell fw-bold text-primary"><?= htmlspecialchars(kody_pos_unit_label($conn, (int) $rowdet['item_id'], $u_val)) ?></td>
                                             <td>
                                                 <div class="qty-cell">
                                                     <input type="number" class="form-control form-control-lg text-center quantityInput fw-bold text-primary" 
@@ -325,6 +328,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                         'price' => (float) ($cu['price1'] ?? 0),
                                         'u_val' => (float) ($cu['u_val'] ?? 1),
                                         'unit_name' => (string) ($cu['unit_name'] ?? ''),
+                                        'unit_label' => (string) ($cu['unit_name'] ?? ''),
                                     ];
                                     $label = htmlspecialchars($cu['iname'], ENT_QUOTES, 'UTF-8');
                                     $unitLabel = trim((string) $cu['unit_name']);
