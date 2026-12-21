@@ -11,6 +11,19 @@ class InvoiceDetails extends InvoiceElementBase
     private $items = [];
     private $existingDetails = [];
     private $units = [];
+    private $lineEdit = null;
+
+    /** صلاحيات تعديل السعر/القيمة في سطور الفاتورة */
+    private function lineEdit(): array
+    {
+        if ($this->lineEdit === null) {
+            require_once __DIR__ . '/InvoiceProcessor.php';
+            $this->lineEdit = $this->conn
+                ? InvoiceProcessor::lineEditFlags($this->conn, (int) $this->invoiceType, $GLOBALS['rowstg'] ?? [])
+                : ['price' => true, 'value' => false, 'affects' => 'price'];
+        }
+        return $this->lineEdit;
+    }
 
     public function __construct($invoiceType, $isEditMode = false, $data = null, $conn = null)
     {
@@ -226,6 +239,7 @@ class InvoiceDetails extends InvoiceElementBase
 </style>
 <script>
 window.SHOW_PROFIT_COLS = <?php echo $showProfit ? 'true' : 'false'; ?>;
+window.INVOICE_LINE_EDIT = <?php echo json_encode($this->lineEdit()); ?>;
 window.BARCODE_PRINT_MODE = <?php echo $isBarcodePrint ? 'true' : 'false'; ?>;
 window.INVOICE_AUTO_NEW_ITEM = <?php echo Can::check('items.auto_invoice') ? 'true' : 'false'; ?>;
 window.INVOICE_UNITS = <?php echo json_encode($this->units, JSON_UNESCAPED_UNICODE); ?>;
@@ -1393,7 +1407,7 @@ $(document).ready(function() {
             <td>
                 <input type="number" step="any" name="itmprice[]" onclick="sT(this)" 
                        class="itmprice form-control form-control-sm" style="width:90px;" 
-                       value="<?php echo floatval($price); ?>">
+                       value="<?php echo floatval($price); ?>" <?php echo $this->lineEdit()['price'] ? '' : 'readonly'; ?>>
             </td>
 
             <!-- نسبة الخصم -->
@@ -1455,7 +1469,7 @@ $(document).ready(function() {
 
             <!-- القيمة -->
             <td>
-                <input readonly value="<?php echo floatval($detail['det_value']); ?>" 
+                <input <?php echo $this->lineEdit()['value'] ? '' : 'readonly'; ?> value="<?php echo floatval($detail['det_value']); ?>" 
                        type="number" step="any" name="itmval[]" 
                        class="itmval bg-light form-control form-control-sm" style="width:150px;">
             </td>

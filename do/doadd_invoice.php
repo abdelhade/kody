@@ -33,6 +33,7 @@ $usid = $_SESSION['userid'];
 // تضمين فئات النظام الجديد
 require_once('../classes/InvoiceElementFactory.php');
 require_once('../classes/InvoiceProcessor.php');
+require_once('../classes/InvoiceAudit.php');
 
 function invoice_fail($message) {
     if (isset($_POST['ajax_save']) && $_POST['ajax_save'] == '1') {
@@ -318,7 +319,10 @@ if (!$isBarcodePrintDoc && (!isset($_POST['itmname']) || !is_array($_POST['itmna
 $prevent_negative_stock = !Can::check('stock.sell_negative');
 $lineErrors = $isBarcodePrintDoc
     ? []
-    : InvoiceProcessor::validateInvoiceLines($pro_tybe, $_POST, $conn, $store_id, $prevent_negative_stock);
+    : array_merge(
+        InvoiceProcessor::validateInvoiceLines($pro_tybe, $_POST, $conn, $store_id, $prevent_negative_stock),
+        InvoiceProcessor::validateLinePrices($conn, $pro_tybe, $_POST, $rowstg ?? [], $edit_id_early)
+    );
 if ($lineErrors) {
     invoice_fail(implode(' — ', $lineErrors));
 }
@@ -436,6 +440,7 @@ try {
     if ($edit_id > 0) {
         // --- تحديث فاتورة موجودة (UPDATE) ---
         error_log('Updating existing order ID: ' . $edit_id);
+        $audit_before = InvoiceAudit::snapshot($conn, (int) $edit_id);
 
         InvoiceProcessor::updateHeaderForRewrite($conn, (int) $edit_id, [
             'pro_tybe' => $pro_tybe,
@@ -717,6 +722,11 @@ try {
     error_log('Committing transaction');
     $conn->commit();
     error_log('Transaction committed successfully');
+
+    // سجل التعديلات: بيتسجل بعد الـ commit وفشله ما بيأثرش على الحفظ
+    if ($edit_id > 0 && isset($audit_before)) {
+        InvoiceAudit::logEdit($conn, (int) $edit_id, $audit_before, (int) $usid);
+    }
     
     // تحديث كميات الأصناف في جدول myitems بعد المعاملة
     error_log('Updating item quantities in myitems table');

@@ -40,15 +40,17 @@ if ($endDate !== '') {
 }
 
 $whereSql = implode(" AND ", $where);
-$invoiceTypesSql = implode(',', array_map('intval', InvoiceProcessor::INVOICE_TYPES));
-$sql = "SELECT h.id, h.pro_date, h.pro_tybe, h.pro_value, h.pro_id, h.info,
+$sql = "SELECT h.id, h.pro_date, h.crtime, h.pro_tybe, h.pro_value, h.pro_id, h.info, h.op2, h.shift_id,
                acc1.aname AS acc1_name, acc2.aname AS acc2_name,
-               inv.pro_id AS linked_invoice_no
+               op.id AS linked_op_id, op.pro_id AS linked_op_no, op.pro_tybe AS linked_op_type,
+               op.isdeleted AS linked_op_deleted, op.info AS linked_op_info,
+               (SELECT pname FROM pro_tybes WHERE id = op.pro_tybe LIMIT 1) AS linked_op_type_name,
+               co.user AS shift_user, co.date AS shift_date
         FROM ot_head h
         LEFT JOIN acc_head acc1 ON h.acc1 = acc1.id
         LEFT JOIN acc_head acc2 ON h.acc2 = acc2.id
-        LEFT JOIN ot_head inv ON h.op2 > 0 AND inv.id = h.op2 AND inv.id <> h.id
-             AND inv.isdeleted = 0 AND inv.pro_tybe IN ($invoiceTypesSql)
+        LEFT JOIN ot_head op ON h.op2 > 0 AND op.id = h.op2 AND op.id <> h.id
+        LEFT JOIN closed_orders co ON h.shift_id > 0 AND co.id = h.shift_id
         WHERE $whereSql
         ORDER BY h.id DESC 
         LIMIT 300";
@@ -173,7 +175,7 @@ $filterTabs = [
       <div class="k-toolbar-end">
         <div class="k-search-input-wrap">
           <i class="fas fa-search"></i>
-          <input type="text" placeholder="بحث برقم السند أو الحساب..." data-kody-table-search="#vouchersTable">
+          <input type="text" placeholder="بحث برقم السند، الحساب، العملية، أو الشيفت..." data-kody-table-search="#vouchersTable">
         </div>
       </div>
     </div>
@@ -190,19 +192,27 @@ $filterTabs = [
           ] : null
       ) ?>
     <?php else: ?>
+      <?php
+      $currentVouchersUrl = 'vouchers.php' . (($qBack = http_build_query(array_filter(['t' => $activeTab] + $dateQuery, fn ($v) => $v !== ''))) !== '' ? '?' . $qBack : '');
+      $canPrintShiftReceipt = Can::canVisit('print/closed_session_receipt.php');
+      $allInvoiceTypeIds = array_values(InvoiceProcessor::INVOICE_TYPES);
+      ?>
       <div class="k-table-wrap">
         <table class="k-table" id="vouchersTable">
           <thead>
             <tr>
-              <th style="width: 50px;">#</th>
-              <th style="width: 90px;">رقم السند</th>
-              <th style="width: 110px;">التاريخ</th>
-              <th style="width: 130px;">النوع</th>
+              <th style="width: 45px;">#</th>
+              <th style="width: 85px;">رقم السند</th>
+              <th style="width: 105px;">التاريخ</th>
+              <th style="width: 155px;">وقت الإنشاء (crtime)</th>
+              <th style="width: 120px;">النوع</th>
               <th>قيمة السند / التحويل</th>
               <th>الطرف الأول (المصدر / الصندوق)</th>
               <th>الطرف الثاني (المستلم / المقابل)</th>
+              <th>العملية المرتبطة</th>
+              <th style="width: 105px;" class="text-center">الشيفت</th>
               <th>البيان والملاحظات</th>
-              <th style="width: 120px;" class="text-center">العمليات</th>
+              <th style="width: 110px;" class="text-center">العمليات</th>
             </tr>
           </thead>
           <tbody>
@@ -213,11 +223,44 @@ $filterTabs = [
                 $vid = (int)$row['id'];
                 $proId = htmlspecialchars($row['pro_id'] ?? $vid, ENT_QUOTES, 'UTF-8');
                 $proDate = htmlspecialchars($row['pro_date'] ?? '', ENT_QUOTES, 'UTF-8');
+                $crtime = htmlspecialchars($row['crtime'] ?? '', ENT_QUOTES, 'UTF-8');
                 $proType = (int)$row['pro_tybe'];
                 $val = (float)($row['pro_value'] ?? 0);
                 $acc1 = htmlspecialchars($row['acc1_name'] ?? '—', ENT_QUOTES, 'UTF-8');
                 $acc2 = htmlspecialchars($row['acc2_name'] ?? '—', ENT_QUOTES, 'UTF-8');
                 $info = htmlspecialchars($row['info'] ?? '', ENT_QUOTES, 'UTF-8');
+
+                $rawOp2 = (int)($row['op2'] ?? 0);
+                $linkedOpId = (int)($row['linked_op_id'] ?? 0);
+                $linkedOpType = (int)($row['linked_op_type'] ?? 0);
+                $linkedOpDeleted = (int)($row['linked_op_deleted'] ?? 0);
+                $linkedOpNoRaw = ($row['linked_op_no'] !== null && $row['linked_op_no'] !== '') ? (string)$row['linked_op_no'] : (string)$linkedOpId;
+                $linkedOpTypeName = trim((string)($row['linked_op_type_name'] ?? '')) ?: 'عملية';
+                $isLockedByInvoice = ($linkedOpId > 0 && $linkedOpDeleted === 0 && in_array($linkedOpType, $allInvoiceTypeIds, true));
+
+                $canViewLinkedOp = false;
+                if ($linkedOpId > 0 && $linkedOpDeleted === 0 && in_array($linkedOpType, [3, 4, 9, 10, 11, 12, 13, 14, 18, 19], true)) {
+                    $opViewPerms = [InvoiceProcessor::permissionFor($linkedOpType, 'view')];
+                    if (in_array($linkedOpType, [3, 9, 11, 13, 14], true)) {
+                        $opViewPerms[] = 'reports.sales';
+                        if ($linkedOpType === 9) {
+                            $opViewPerms[] = 'sales.view';
+                            $opViewPerms[] = 'pos.use';
+                        }
+                    } elseif (in_array($linkedOpType, [4, 10, 12], true)) {
+                        $opViewPerms[] = 'reports.purchases';
+                    }
+                    $canViewLinkedOp = Can::any(...array_values(array_unique($opViewPerms)));
+                }
+
+                $shiftId = (int)($row['shift_id'] ?? 0);
+                $inShiftScope = in_array($proType, [1, 2, 16], true)
+                    && $linkedOpId > 0
+                    && $linkedOpDeleted === 0
+                    && (
+                        in_array($linkedOpType, [3, 9, 11], true)
+                        || ($linkedOpType === 10 && mb_strpos((string)($row['linked_op_info'] ?? ''), 'مردود مبيعات') !== false)
+                    );
 
                 $multiReceipt = InvoiceProcessor::ACCOUNTING_TYPES['MULTI_RECEIPT'];
                 $multiPayment = InvoiceProcessor::ACCOUNTING_TYPES['MULTI_PAYMENT'];
@@ -244,6 +287,13 @@ $filterTabs = [
                 <td><span class="k-badge k-badge-secondary font-weight-bold"><?= $proId ?></span></td>
                 <td><?= $proDate ?></td>
                 <td>
+                  <?php if ($crtime !== ''): ?>
+                    <span dir="ltr" class="small text-monospace d-inline-block"><?= $crtime ?></span>
+                  <?php else: ?>
+                    <span class="text-muted small">—</span>
+                  <?php endif; ?>
+                </td>
+                <td>
                   <?php if ($proType === $multiReceipt): ?>
                     <span class="k-badge k-badge-success"><i class="fas fa-arrow-down ml-1"></i> سند قبض متعدد</span>
                   <?php elseif ($proType === 1): ?>
@@ -263,14 +313,63 @@ $filterTabs = [
                 </td>
                 <td><?= $fromDisplay ?></td>
                 <td><?= $toDisplay ?></td>
+                <td>
+                  <?php if ($linkedOpId > 0):
+                      $opLabel = htmlspecialchars($linkedOpTypeName . ' #' . $linkedOpNoRaw, ENT_QUOTES, 'UTF-8');
+                      $opTitle = htmlspecialchars('معرّف العملية (op2): ' . $linkedOpId, ENT_QUOTES, 'UTF-8');
+                  ?>
+                    <?php if ($canViewLinkedOp):
+                        $opHref = 'invoice_view.php?id=' . $linkedOpId . '&back=' . rawurlencode($currentVouchersUrl);
+                    ?>
+                      <a href="<?= htmlspecialchars($opHref, ENT_QUOTES, 'UTF-8') ?>" class="k-badge k-badge-primary font-weight-bold" title="<?= $opTitle ?>">
+                        <i class="fas fa-file-invoice ml-1"></i><?= $opLabel ?>
+                      </a>
+                    <?php else: ?>
+                      <span class="k-badge k-badge-secondary" title="<?= $opTitle ?>"><?= $opLabel ?></span>
+                    <?php endif; ?>
+                    <?php if ($linkedOpDeleted === 1): ?>
+                      <span class="k-badge k-badge-danger mr-1">محذوفة</span>
+                    <?php endif; ?>
+                  <?php elseif ($rawOp2 > 0 && $rawOp2 !== $vid): ?>
+                    <span class="k-badge k-badge-warning" title="عملية غير موجودة">#<?= $rawOp2 ?></span>
+                  <?php else: ?>
+                    <span class="text-muted small">—</span>
+                  <?php endif; ?>
+                </td>
+                <td class="text-center">
+                  <?php if ($shiftId > 0):
+                      $shiftTitleParts = ['شيفت مقفول #' . $shiftId];
+                      if (!empty($row['shift_user'])) {
+                          $shiftTitleParts[] = 'الكاشير: ' . $row['shift_user'];
+                      }
+                      if (!empty($row['shift_date'])) {
+                          $shiftTitleParts[] = 'تاريخ الشيفت: ' . $row['shift_date'];
+                      }
+                      $shiftTitle = htmlspecialchars(implode(' | ', $shiftTitleParts), ENT_QUOTES, 'UTF-8');
+                  ?>
+                    <?php if ($canPrintShiftReceipt): ?>
+                      <a href="print/closed_session_receipt.php?id=<?= $shiftId ?>" target="_blank" class="badge font-weight-bold px-2 py-1" style="background:#795548;color:#fff;text-decoration:none;" title="<?= $shiftTitle ?>">
+                        شيفت #<?= $shiftId ?>
+                      </a>
+                    <?php else: ?>
+                      <span class="badge font-weight-bold px-2 py-1" style="background:#795548;color:#fff;" title="<?= $shiftTitle ?>">
+                        شيفت #<?= $shiftId ?>
+                      </span>
+                    <?php endif; ?>
+                  <?php elseif ($inShiftScope): ?>
+                    <span class="badge badge-success font-weight-bold px-2 py-1" style="background:#28a745;color:#fff;" title="شيفت مفتوح لم يُقفل بعد">مفتوح</span>
+                  <?php else: ?>
+                    <span class="text-muted small">—</span>
+                  <?php endif; ?>
+                </td>
                 <td><?= $info !== '' ? $info : '<span class="text-muted small">—</span>' ?></td>
                 <td class="text-center">
                   <div class="k-actions">
                     <?php if ($proType !== $multiReceipt && $proType !== $multiPayment && Can::canVisit('add_voucher.php?edit=' . $vid . '&t=' . $typeKey)) { ?>
                     <?= kody_action_btn('edit', 'add_voucher.php?edit=' . $vid . '&t=' . $typeKey, ['title' => 'تعديل ' . ($proType === 16 ? 'التحويل' : 'السند')]) ?>
                     <?php } ?>
-                    <?php if ($row['linked_invoice_no'] !== null) { ?>
-                    <span class="k-btn-action text-muted" title="مرتبط بالفاتورة رقم <?= htmlspecialchars((string) $row['linked_invoice_no'], ENT_QUOTES, 'UTF-8') ?> ولا يمكن حذفه"><i class="fas fa-lock"></i></span>
+                    <?php if ($isLockedByInvoice) { ?>
+                    <span class="k-btn-action text-muted" title="مرتبط بـ <?= htmlspecialchars($linkedOpTypeName . ' رقم ' . $linkedOpNoRaw, ENT_QUOTES, 'UTF-8') ?> ولا يمكن حذفه"><i class="fas fa-lock"></i></span>
                     <?php } elseif (Can::check(($proType === 1 || $proType === $multiReceipt) ? 'receipts.delete' : 'payments.delete')) { ?>
                     <button type="button" 
                             class="k-btn-action k-btn-action-del btn-delete-voucher" 

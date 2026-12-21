@@ -112,31 +112,9 @@ $(document).ready(function() {
     // ========================================
     function searchItemByBarcode(barcode) {
         let qty = 1;
+        // باركود الميزان بيتفكّ في السيرفر (item.scale_qty)
         let searchCode = barcode;
-        
-        // Check if it's a scale barcode using config
-        if (posConfig && posConfig.scale_barcode && posConfig.scale_barcode.enabled) {
-            const cfg = posConfig.scale_barcode;
-            
-            if (barcode.length === cfg.barcode_length && 
-                barcode.substring(0, cfg.prefix.length) === cfg.prefix) {
-                
-                searchCode = barcode.substring(cfg.item_code_start, 
-                                               cfg.item_code_start + cfg.item_code_length);
-                
-                let weightStr = barcode.substring(cfg.weight_start, 
-                                                  cfg.weight_start + cfg.weight_length);
-                qty = parseFloat(weightStr) / cfg.weight_divisor;
-                searchCode = parseInt(searchCode).toString();
-                
-                console.log('🔢 Scale Barcode Detected:', {
-                    original: barcode,
-                    itemCode: searchCode,
-                    weight: qty
-                });
-            }
-        }
-        
+
         $.ajax({
             url: 'ajax/search_item.php',
             type: 'POST',
@@ -149,7 +127,7 @@ $(document).ready(function() {
                         response.item.name,
                         priceFromItem(response.item),
                         response.item.barcode,
-                        qty,
+                        parseFloat(response.item.scale_qty) > 0 ? parseFloat(response.item.scale_qty) : qty,
                         response.item.u_val || 1
                     );
                 } else {

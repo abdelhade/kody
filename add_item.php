@@ -235,6 +235,25 @@ if (isset($rowstg) && is_array($rowstg)) {
                                 <label for="barcode">باركود<span class="text-danger">*</span></label>
                                 <input id="barcode" required maxlength="25" value="<?= htmlspecialchars((string) $newBarcode, ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm text-center" type="text" name="barcode" data-id="<?= $isEdit ? $editId : 0 ?>">
                                 <small class="text-danger d-none" id="barcodeError"></small>
+                                <?php
+                                require_once __DIR__ . '/includes/scale_barcode.php';
+                                $scaleCfgItem = kody_scale_config($rowstg);
+                                $nextScaleBarcode = kody_next_scale_barcode($conn, $scaleCfgItem);
+                                ?>
+                                <?php if ($nextScaleBarcode !== null) { ?>
+                                    <button type="button" class="btn btn-link btn-sm p-0" id="useScaleBarcode"
+                                            data-barcode="<?= htmlspecialchars($nextScaleBarcode, ENT_QUOTES, 'UTF-8') ?>"
+                                            title="مدى الميزان <?= $scaleCfgItem['from'] ?> - <?= $scaleCfgItem['to'] ?>">صنف ميزان</button>
+                                    <script>
+                                    document.getElementById('useScaleBarcode').addEventListener('click', function () {
+                                        var $b = $('#barcode');
+                                        $b.val(this.getAttribute('data-barcode')).trigger('input').trigger('keyup');
+                                    });
+                                    </script>
+                                <?php } ?>
+                                <?php if ($nextScaleBarcode === null && $scaleCfgItem['enabled']) { ?>
+                                    <small class="text-warning d-block">مدى باركودات الميزان مليان</small>
+                                <?php } ?>
                             </div>
                             <div class="ifld ifld-name">
                                 <label for="iname">الاسم<span class="text-danger">*</span></label>

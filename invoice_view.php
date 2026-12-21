@@ -1,6 +1,7 @@
 <?php
 include('includes/header.php');
 require_once __DIR__ . '/classes/InvoiceProcessor.php';
+require_once __DIR__ . '/classes/InvoiceAudit.php';
 
 // فحص مبدئي لأي صلاحية عرض فواتير أو تقارير قبل الاستعلام
 Can::authorize(
@@ -319,6 +320,178 @@ $headerActions[] = [
 ];
 
 $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
+
+// ===== الخط الزمني للفاتورة (من البيانات المسجلة: الإنشاء، القيود، السندات، التعديل) =====
+$userNameCache = [];
+if ($uid > 0) {
+    $userNameCache[$uid] = $userName;
+}
+$getUserName = function (int $userId) use ($conn, &$userNameCache): string {
+    if ($userId <= 0) return '';
+    if (!array_key_exists($userId, $userNameCache)) {
+        $userNameCache[$userId] = '';
+        $s = $conn->prepare('SELECT uname FROM users WHERE id = ? LIMIT 1');
+        if ($s) {
+            $s->bind_param('i', $userId);
+            $s->execute();
+            $r = $s->get_result()->fetch_assoc();
+            $userNameCache[$userId] = trim((string) ($r['uname'] ?? ''));
+            $s->close();
+        }
+    }
+    return $userNameCache[$userId];
+};
+
+$timeline = [];
+$crTs = strtotime((string) ($rowfat['crtime'] ?? '')) ?: 0;
+$mdTs = strtotime((string) ($rowfat['mdtime'] ?? '')) ?: 0;
+
+$timeline[] = [
+    'ts' => $crTs,
+    'time' => (string) ($rowfat['crtime'] ?? ''),
+    'icon' => 'fa-file-invoice',
+    'color' => 'primary',
+    'title' => 'إنشاء ' . $typeName . ' رقم ' . ($rowfat['pro_id'] ?: $id),
+    'desc' => 'الصافي: ' . number_format($fatNet, 2) . ($partyName !== '' ? ' — ' . $partyLabel . ': ' . $partyName : ''),
+    'user' => $userName,
+];
+
+// قيود اليومية المرتبطة بالفاتورة
+$stmtJ = $conn->prepare('SELECT id, journal_id, total, details, crtime, user, isdeleted FROM journal_heads WHERE op_id = ? ORDER BY crtime ASC, id ASC');
+if ($stmtJ) {
+    $stmtJ->bind_param('i', $id);
+    $stmtJ->execute();
+    $resJ = $stmtJ->get_result();
+    while ($j = $resJ->fetch_assoc()) {
+        $isDel = (int) ($j['isdeleted'] ?? 0) === 1;
+        $timeline[] = [
+            'ts' => strtotime((string) $j['crtime']) ?: 0,
+            'time' => (string) $j['crtime'],
+            'icon' => 'fa-book',
+            'color' => $isDel ? 'secondary' : 'info',
+            'title' => 'قيد يومية رقم ' . $j['journal_id'] . ($isDel ? ' (ملغي)' : ''),
+            'desc' => trim((string) ($j['details'] ?? '')) . ' — القيمة: ' . number_format((float) $j['total'], 2),
+            'user' => $getUserName((int) ($j['user'] ?? 0)),
+        ];
+    }
+    $stmtJ->close();
+}
+
+// سندات القبض/الدفع المرتبطة بالفاتورة
+$stmtP = $conn->prepare(
+    'SELECT o.id, o.pro_id, o.pro_tybe, o.pro_value, o.crtime, o.mdtime, o.user, o.isdeleted, o.info, t.pname
+     FROM ot_head o LEFT JOIN pro_tybes t ON t.id = o.pro_tybe
+     WHERE o.pro_tybe IN (1, 2) AND o.op2 = ? ORDER BY o.crtime ASC, o.id ASC'
+);
+if ($stmtP) {
+    $stmtP->bind_param('i', $id);
+    $stmtP->execute();
+    $resP = $stmtP->get_result();
+    while ($p = $resP->fetch_assoc()) {
+        $pName = trim((string) ($p['pname'] ?? '')) ?: ((int) $p['pro_tybe'] === 1 ? 'سند قبض' : 'سند دفع');
+        $timeline[] = [
+            'ts' => strtotime((string) $p['crtime']) ?: 0,
+            'time' => (string) $p['crtime'],
+            'icon' => 'fa-money-bill-wave',
+            'color' => 'success',
+            'title' => $pName . ' رقم ' . ($p['pro_id'] ?: $p['id']),
+            'desc' => 'المبلغ: ' . number_format((float) $p['pro_value'], 2) . (trim((string) ($p['info'] ?? '')) !== '' ? ' — ' . trim((string) $p['info']) : ''),
+            'user' => $getUserName((int) ($p['user'] ?? 0)),
+        ];
+        if ((int) ($p['isdeleted'] ?? 0) === 1) {
+            $timeline[] = [
+                'ts' => strtotime((string) $p['mdtime']) ?: 0,
+                'time' => (string) $p['mdtime'],
+                'icon' => 'fa-trash',
+                'color' => 'danger',
+                'title' => 'حذف ' . $pName . ' رقم ' . ($p['pro_id'] ?: $p['id']),
+                'desc' => 'المبلغ: ' . number_format((float) $p['pro_value'], 2),
+                'user' => '',
+            ];
+        }
+    }
+    $stmtP->close();
+}
+
+// سجل التعديلات التفصيلي (قبل/بعد)
+$auditRows = InvoiceAudit::history($conn, $id);
+$itemNameCache = [];
+$getItemName = function (int $itemId) use ($conn, &$itemNameCache): string {
+    if (!isset($itemNameCache[$itemId])) {
+        $itemNameCache[$itemId] = 'صنف #' . $itemId;
+        $s = $conn->prepare('SELECT iname FROM myitems WHERE id = ? LIMIT 1');
+        if ($s) {
+            $s->bind_param('i', $itemId);
+            $s->execute();
+            $r = $s->get_result()->fetch_assoc();
+            if (!empty($r['iname'])) {
+                $itemNameCache[$itemId] = (string) $r['iname'];
+            }
+            $s->close();
+        }
+    }
+    return $itemNameCache[$itemId];
+};
+$fmtNum = static fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+$fmtField = function (string $k, $v) use ($getAccName, $fmtNum): string {
+    if ($v === null || $v === '') return '—';
+    if (in_array($k, InvoiceAudit::ACCOUNT_FIELDS, true)) {
+        $n = $getAccName((int) $v);
+        return $n !== '' ? $n : ('#' . (int) $v);
+    }
+    if (in_array($k, ['fat_total', 'fat_disc', 'fat_plus', 'fat_net', 'paid_amount'], true)) {
+        return number_format((float) $v, 2);
+    }
+    return (string) $v;
+};
+$lineColLabels = ['qty' => 'الكمية', 'price' => 'السعر', 'discount' => 'الخصم'];
+
+foreach ($auditRows as $ar) {
+    $ch = $ar['changes'];
+    $details = [];
+    foreach (($ch['fields'] ?? []) as $f) {
+        $details[] = (InvoiceAudit::HEADER_FIELDS[$f['k']] ?? $f['k']) . ': ' . $fmtField($f['k'], $f['old']) . ' ← ' . $fmtField($f['k'], $f['new']);
+    }
+    foreach (($ch['lines']['added'] ?? []) as $l) {
+        $details[] = 'إضافة صنف: ' . $getItemName((int) $l['item_id']) . ' (كمية ' . $fmtNum($l['qty']) . ' × سعر ' . $fmtNum($l['price']) . ')';
+    }
+    foreach (($ch['lines']['removed'] ?? []) as $l) {
+        $details[] = 'حذف صنف: ' . $getItemName((int) $l['item_id']) . ' (كمية ' . $fmtNum($l['qty']) . ')';
+    }
+    foreach (($ch['lines']['changed'] ?? []) as $l) {
+        $parts = [];
+        foreach ($l['diffs'] as $c => $v) {
+            $parts[] = ($lineColLabels[$c] ?? $c) . ' ' . $fmtNum($v['old']) . ' ← ' . $fmtNum($v['new']);
+        }
+        $details[] = 'تعديل صنف: ' . $getItemName((int) $l['item_id']) . ' — ' . implode('، ', $parts);
+    }
+    $timeline[] = [
+        'ts' => strtotime((string) $ar['created_at']) ?: 0,
+        'time' => (string) $ar['created_at'],
+        'icon' => 'fa-edit',
+        'color' => 'warning',
+        'title' => 'تعديل الفاتورة',
+        'desc' => '',
+        'details' => $details,
+        'user' => $getUserName((int) $ar['user_id']),
+    ];
+}
+
+// آخر تعديل / إلغاء (للتعديلات القديمة اللي اتعملت قبل تفعيل سجل التعديلات)
+if ($mdTs > $crTs + 2 && (empty($auditRows) || (string) ($rowfat['invoice_status'] ?? '') === 'cancelled')) {
+    $cancelled = (string) ($rowfat['invoice_status'] ?? '') === 'cancelled';
+    $timeline[] = [
+        'ts' => $mdTs,
+        'time' => (string) $rowfat['mdtime'],
+        'icon' => $cancelled ? 'fa-ban' : 'fa-edit',
+        'color' => $cancelled ? 'danger' : 'warning',
+        'title' => $cancelled ? 'إلغاء الفاتورة' : 'آخر تعديل على الفاتورة',
+        'desc' => '',
+        'user' => '',
+    ];
+}
+
+usort($timeline, static fn ($a, $b) => ($a['ts'] <=> $b['ts']));
 ?>
 
 <style>
@@ -400,6 +573,38 @@ $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  .inv-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+  .inv-timeline::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    right: 19px;
+    width: 2px;
+    background: var(--k-border);
+  }
+  .inv-tl-item { position: relative; padding: 0 3.4rem 1.25rem 0; }
+  .inv-tl-item:last-child { padding-bottom: 0; }
+  .inv-tl-dot {
+    position: absolute;
+    right: 0; top: 0;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.95rem;
+    border: 3px solid var(--k-bg-card);
+    background: var(--k-primary-light);
+    color: var(--k-primary);
+  }
+  .inv-tl-dot.tl-success { background: var(--k-success-light); color: var(--k-success); }
+  .inv-tl-dot.tl-info { background: var(--k-info-light); color: var(--k-info); }
+  .inv-tl-dot.tl-warning { background: var(--k-warning-light); color: var(--k-warning); }
+  .inv-tl-dot.tl-danger { background: var(--k-danger-light); color: var(--k-danger); }
+  .inv-tl-dot.tl-secondary { background: var(--k-bg-card-header); color: var(--k-text-muted); }
+  .inv-tl-title { font-weight: 700; color: var(--k-text-main); }
+  .inv-tl-desc { font-size: 0.85rem; color: var(--k-text-muted); margin-top: 0.1rem; }
+  .inv-tl-changes { margin: 0.3rem 0 0; padding: 0 1.1rem 0 0; font-size: 0.84rem; color: var(--k-text-main); }
+  .inv-tl-changes li { margin-bottom: 0.1rem; }
+  .inv-tl-meta { font-size: 0.78rem; color: var(--k-text-muted); margin-top: 0.15rem; }
   @media print {
     .no-print, .k-page-actions, .k-toolbar { display: none !important; }
     .content-wrapper { margin: 0 !important; }
@@ -646,6 +851,42 @@ $docTitle = 'تفاصيل الفاتورة #' . ($rowfat['pro_id'] ?: $id);
           </div>
         </div>
       <?php endif; ?>
+    </div>
+
+    <!-- الخط الزمني -->
+    <div class="k-card">
+      <div class="k-card-header">
+        <h3 class="k-card-title"><i class="fas fa-stream text-primary"></i> الخط الزمني للفاتورة</h3>
+        <span class="k-badge k-badge-secondary"><?= count($timeline) ?> حدث</span>
+      </div>
+      <div class="k-card-body">
+        <ul class="inv-timeline">
+          <?php foreach ($timeline as $ev): ?>
+            <li class="inv-tl-item">
+              <span class="inv-tl-dot tl-<?= htmlspecialchars($ev['color'], ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fas <?= htmlspecialchars($ev['icon'], ENT_QUOTES, 'UTF-8') ?>"></i>
+              </span>
+              <div class="inv-tl-title"><?= htmlspecialchars($ev['title'], ENT_QUOTES, 'UTF-8') ?></div>
+              <?php if ($ev['desc'] !== ''): ?>
+                <div class="inv-tl-desc"><?= htmlspecialchars($ev['desc'], ENT_QUOTES, 'UTF-8') ?></div>
+              <?php endif; ?>
+              <?php if (!empty($ev['details'])): ?>
+                <ul class="inv-tl-changes">
+                  <?php foreach ($ev['details'] as $dl): ?>
+                    <li><?= htmlspecialchars($dl, ENT_QUOTES, 'UTF-8') ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
+              <div class="inv-tl-meta">
+                <i class="far fa-clock"></i> <span class="inv-num"><?= htmlspecialchars($ev['time'], ENT_QUOTES, 'UTF-8') ?></span>
+                <?php if ($ev['user'] !== ''): ?>
+                  &nbsp;|&nbsp; <i class="far fa-user"></i> <?= htmlspecialchars($ev['user'], ENT_QUOTES, 'UTF-8') ?>
+                <?php endif; ?>
+              </div>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
     </div>
   </div>
 </div>

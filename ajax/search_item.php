@@ -20,6 +20,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['barcode'])) {
         exit;
     }
     
+    // باركود ميزان: نحوّله لباركود الصنف ونرجّع الكمية المقروءة
+    $scaleQty = null;
+    require_once $root_path . '/includes/pos_barcode_lookup.php';
+    $scaleItem = kody_pos_lookup_barcode($conn, $barcode);
+    if ($scaleItem !== null && isset($scaleItem['scale_qty'])) {
+        $scaleQty = (float) $scaleItem['scale_qty'];
+        $barcode = (string) $scaleItem['barcode'];
+    }
+
     // البحث بالباركود أو ID أو اسم الصنف
     // محاولة تحويل الباركود لرقم للبحث بالـ ID
     $numericBarcode = is_numeric($barcode) ? intval($barcode) : 0;
@@ -69,7 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['barcode'])) {
                 'price3' => $price3,
                 'barcode' => $item['barcode'],
                 'u_val' => 1,
-                'balance' => floatval($item['balance'] ?? 0)
+                'balance' => floatval($item['balance'] ?? 0),
+                'scale_qty' => $scaleQty
             ]
         ]);
     } else {
@@ -109,7 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['barcode'])) {
                     'price3' => floatval($unit_row['price3'] ?? 0),
                     'barcode' => $unit_row['unit_barcode'],
                     'u_val' => floatval($unit_row['u_val']),
-                    'balance' => floatval($unit_row['balance'] ?? 0)
+                    'balance' => floatval($unit_row['balance'] ?? 0),
+                    'scale_qty' => $scaleQty
                 ]
             ]);
         } else {

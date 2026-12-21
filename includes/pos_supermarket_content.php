@@ -2,6 +2,10 @@
 if (!isset($action_url)) {
     $action_url = "do/doadd_invoice.php";
 }
+if (!class_exists('InvoiceProcessor')) {
+    require_once __DIR__ . '/../classes/InvoiceProcessor.php';
+}
+$lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYPES['POS'], $rowstg ?? []);
 ?>
 <!-- Main Content -->
 <form action="<?= $action_url ?>" method="post" id="posForm" class="h-100 d-flex flex-column m-0">
@@ -36,9 +40,6 @@ if (!isset($action_url)) {
                         <div style="width: 150px;">
                             <label for="invoicePriceList" class="small text-muted mb-0 d-block">الفئة السعرية</label>
                             <?php
-                            if (!class_exists('InvoiceProcessor')) {
-                                require_once __DIR__ . '/../classes/InvoiceProcessor.php';
-                            }
                             $posListId = (isset($rowed['price_list']) && (int) $rowed['price_list'] > 0) ? (int) $rowed['price_list'] : 1;
                             InvoiceProcessor::echoPriceListSelect($conn, $posListId, 'form-select form-select-sm');
                             ?>
@@ -100,12 +101,12 @@ if (!isset($action_url)) {
                                             </td>
                                             <td>
                                                 <input type="number" class="form-control text-center priceInput fw-bold" 
-                                                       value="<?= number_format($price, 2, '.', '') ?>" name="itmprice[]" step="0.01" readonly>
+                                                       value="<?= number_format($price, 2, '.', '') ?>" name="itmprice[]" step="any" <?= $lineEdit['price'] ? '' : 'readonly' ?>>
                                             </td>
                                             <td>
                                                 <input type="hidden" name="itmdisc[]" value="0">
                                                 <input type="text" class="form-control text-center subtotal fw-bold bg-light text-danger fs-5 border-0" 
-                                                       readonly value="<?= number_format($subtotal, 2, '.', '') ?>" name="itmval[]">
+                                                       <?= $lineEdit['value'] ? '' : 'readonly' ?> value="<?= number_format($subtotal, 2, '.', '') ?>" name="itmval[]">
                                             </td>
                                             <td class="text-center">
                                                 <button type="button" class="btn btn-danger btn-lg delRow"><i class="fas fa-trash"></i></button>
@@ -439,4 +440,5 @@ if (!isset($action_url)) {
 <script>if (typeof jQuery === 'undefined') { document.write('<script src="assets/libs/jquery/jquery-3.6.0.min.js"><\/script>'); }</script>
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
+<script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

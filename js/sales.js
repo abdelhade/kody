@@ -547,11 +547,11 @@ function fillRowUnitSelect($select, fallbackVal, fallbackName) {
                     <select name="u_val[]" class="form-control form-control-sm" style="width:100px;"></select>
                 </td>
                 <td><input type="number" name="itmqty[]"     value="${qty}"            class="itmqty     form-control form-control-sm" style="width:90px;"  onclick="sT(this)" step="any"></td>
-                <td><input type="number" name="itmprice[]"  value="${price}"           class="itmprice   form-control form-control-sm" style="width:90px;"  onclick="sT(this)" step="any"></td>
+                <td><input type="number" name="itmprice[]"  value="${price}"           class="itmprice   form-control form-control-sm" style="width:90px;"  onclick="sT(this)" step="any" ${invoiceLineEdit().price ? '' : 'readonly'}></td>
                 <td><input type="number" name="itmdisc_pct[]" value="0.00"             class="itmdisc_pct form-control form-control-sm" style="width:80px;" step="any" placeholder="%" onclick="sT(this)"></td>
                 <td><input type="number" name="itmdisc[]"   value="${disc}"            class="itmdisc    form-control form-control-sm" style="width:90px;"  onclick="sT(this)" step="any"></td>
                 ${profitCells}
-                <td><input type="number" name="itmval[]"    value="${parseFloat(val.toFixed(3))}"  class="itmval bg-light form-control form-control-sm" style="width:150px;" readonly step="any"></td>
+                <td><input type="number" name="itmval[]"    value="${parseFloat(val.toFixed(3))}"  class="itmval bg-light form-control form-control-sm" style="width:150px;" ${invoiceLineEdit().value ? '' : 'readonly'} step="any"></td>
                 <td class="td-delete"><button type="button" class="deleteRow btn btn-danger" title="حذف">X</button></td>
             </tr>`);
             }
@@ -579,8 +579,35 @@ function fillRowUnitSelect($select, fallbackVal, fallbackName) {
             updateTotal();
         }
 
+function invoiceLineEdit() {
+    return window.INVOICE_LINE_EDIT || { price: true, value: false, affects: 'price' };
+}
+
 function handleInputChanges() {
     const ALL_ROW_INPUTS = '.itmqty, .itmprice, .itmdisc, .itmdisc_pct, .itmsellprice, .itmprofit_pct';
+
+    // تغيير القيمة: يعدّل السعر أو الكمية حسب الإعدادات (القيمة = كمية × سعر − خصم)
+    $(document).off('input.rowvalue').on('input.rowvalue', '#itmrow .itmval:not([readonly])', function() {
+        const row   = $(this).closest('tr');
+        const value = parseFloat($(this).val()) || 0;
+        const disc  = parseFloat(row.find('.itmdisc').val()) || 0;
+        if (invoiceLineEdit().affects === 'qty') {
+            const price = parseFloat(row.find('.itmprice').val()) || 0;
+            if (price > 0) row.find('.itmqty').val(parseFloat(((value + disc) / price).toFixed(3)));
+        } else {
+            const qty = parseFloat(row.find('.itmqty').val()) || 0;
+            if (qty > 0) {
+                row.find('.itmprice').val(parseFloat(((value + disc) / qty).toFixed(4)));
+                calcProfitPct(row);
+            }
+        }
+        paintInvoiceLineWarnings();
+        updateTotal();
+    });
+    $(document).off('change.rowvalue').on('change.rowvalue', '#itmrow .itmval:not([readonly])', function() {
+        calculateItemValue($(this).closest('tr'));
+        updateTotal();
+    });
 
     // تعطيل تغيير القيمة بعجلة الماوس؛ أسهم الكيبورد تتنقل بين الحقول
     $(document).on('wheel', '#itmrow input[type="number"]', function(e) {

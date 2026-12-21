@@ -300,8 +300,14 @@ function kody_next_barcode(mysqli $conn): string
     if ($row && ($assoc = $row->fetch_assoc())) {
         $max = (int) $assoc['max_barcode'];
     }
+    // مدى باركودات الميزان محجوز لأصناف الميزان فقط
+    require_once __DIR__ . '/scale_barcode.php';
+    $scaleCfg = kody_scale_config($GLOBALS['rowstg'] ?? []);
     do {
         $max++;
+        if ($scaleCfg['enabled'] && $max >= $scaleCfg['from'] && $max <= $scaleCfg['to']) {
+            $max = $scaleCfg['to'] + 1;
+        }
         $candidate = (string) $max;
     } while (kody_barcode_taken($conn, $candidate));
 

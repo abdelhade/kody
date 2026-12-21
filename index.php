@@ -282,6 +282,28 @@ $uiTheme = kody_resolve_theme($loginStg);
         background: rgba(15, 23, 42, 0.7);
     }
 
+    .login-db-label {
+        position: fixed;
+        top: 18px;
+        left: 70px;
+        z-index: 30;
+        height: 42px;
+        padding: 0 14px;
+        border-radius: 21px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(15, 23, 42, 0.45);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        backdrop-filter: blur(8px);
+        direction: ltr;
+        user-select: all;
+    }
+
     html[data-theme="dark"] .login-theme-btn .fa-sun {
         color: #fde047;
     }
@@ -490,6 +512,7 @@ $uiTheme = kody_resolve_theme($loginStg);
 <button type="button" class="login-theme-btn" data-theme-toggle title="تبديل الوضع الفاتح / الداكن" aria-label="تبديل الوضع الفاتح / الداكن">
     <i class="fas fa-moon" data-theme-icon></i>
 </button>
+<span class="login-db-label" title="قاعدة البيانات الحالية"><i class="fas fa-database"></i><?= htmlspecialchars($dbname, ENT_QUOTES, 'UTF-8') ?></span>
 
 <!-- Animated Background Elements -->
 <div class="circle circle-1"></div>

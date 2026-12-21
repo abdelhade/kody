@@ -293,6 +293,30 @@ endif;
                         </div>
                       </div>
                     </div>
+                    <?php
+                    $valueAffectsOptions = ['price' => 'السعر', 'qty' => 'الكمية'];
+                    $valueAffectsFields = [
+                        'sales_value_affects'    => 'تغيير القيمة في فواتير المبيعات والكاشير يؤثر على',
+                        'purchase_value_affects' => 'تغيير القيمة في فواتير المشتريات يؤثر على',
+                    ];
+                    foreach ($valueAffectsFields as $vaField => $vaLabel) {
+                        $vaCurrent = ($rowstg[$vaField] ?? 'price') === 'qty' ? 'qty' : 'price';
+                    ?>
+                    <div class="card bg-light border p-3 mb-3" style="border-radius: 10px;">
+                      <div class="d-flex align-items-center justify-content-between flex-wrap">
+                        <div class="pr-3 mb-2 mb-md-0" style="max-width: 70%;">
+                          <label for="<?= $vaField ?>" class="h6 font-weight-bold mb-0 text-dark d-block">
+                            <i class="fas fa-calculator text-primary ml-1"></i> <?= $vaLabel ?>
+                          </label>
+                        </div>
+                        <select class="form-control" id="<?= $vaField ?>" name="<?= $vaField ?>" style="max-width: 160px;">
+                          <?php foreach ($valueAffectsOptions as $vaKey => $vaText) { ?>
+                            <option value="<?= $vaKey ?>" <?= $vaCurrent === $vaKey ? 'selected' : '' ?>><?= $vaText ?></option>
+                          <?php } ?>
+                        </select>
+                      </div>
+                    </div>
+                    <?php } ?>
                   </div>
                 </div>
               </div>
@@ -413,6 +437,77 @@ endif;
                           </div>
                         </div>
                       </div>
+                      <?php
+                      require_once __DIR__ . '/includes/scale_barcode.php';
+                      $scaleCfg = kody_scale_config($rowstg);
+                      $scaleReady = array_key_exists('scale_enabled', $rowstg);
+                      ?>
+                      <?php if ($scaleReady) { ?>
+                      <div class="col-12">
+                        <div class="card bg-light border p-3 mb-3" style="border-radius: 10px;">
+                          <div class="custom-control custom-switch mb-2">
+                            <input type="checkbox" class="custom-control-input" id="scale_enabled" name="scale_enabled" value="1"
+                                   <?= $scaleCfg['enabled'] ? 'checked' : '' ?>>
+                            <label class="custom-control-label font-weight-bold" for="scale_enabled">استخدام أصناف الميزان</label>
+                          </div>
+                          <div class="row" id="scaleFields">
+                            <div class="col-md-3 col-6">
+                              <label for="scale_prefix">الرقم الثابت في البداية</label>
+                              <input type="text" class="form-control text-center" dir="ltr" id="scale_prefix" name="scale_prefix"
+                                     maxlength="6" pattern="[0-9]{1,6}" value="<?= htmlspecialchars($scaleCfg['prefix'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-md-3 col-6">
+                              <label for="scale_code_digits">Barcode digits (أرقام الصنف)</label>
+                              <input type="number" class="form-control text-center" id="scale_code_digits" name="scale_code_digits"
+                                     min="1" max="9" value="<?= $scaleCfg['code_digits'] ?>">
+                            </div>
+                            <div class="col-md-3 col-6">
+                              <label for="scale_qty_digits">Qty digits (أرقام الكمية)</label>
+                              <input type="number" class="form-control text-center" id="scale_qty_digits" name="scale_qty_digits"
+                                     min="1" max="9" value="<?= $scaleCfg['qty_digits'] ?>">
+                            </div>
+                            <div class="col-md-3 col-6">
+                              <label for="scale_qty_divisor">قسمة رقم الكمية على</label>
+                              <input type="number" class="form-control text-center" id="scale_qty_divisor" name="scale_qty_divisor"
+                                     min="1" value="<?= $scaleCfg['qty_divisor'] ?>" title="1000 = الجرامات تتحول لكيلو">
+                            </div>
+                            <div class="col-md-3 col-6 mt-2">
+                              <label for="scale_from">بداية باركودات الميزان من</label>
+                              <input type="number" class="form-control text-center" id="scale_from" name="scale_from"
+                                     min="1" value="<?= $scaleCfg['from'] ?>">
+                            </div>
+                            <div class="col-md-3 col-6 mt-2">
+                              <label for="scale_to">إلى</label>
+                              <input type="number" class="form-control text-center" id="scale_to" name="scale_to"
+                                     min="1" value="<?= $scaleCfg['to'] ?>">
+                            </div>
+                            <div class="col-md-6 mt-2 align-self-end">
+                              <small class="text-muted d-block" id="scaleExample"></small>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <script>
+                      (function () {
+                        function pad(n, len) { n = String(n); while (n.length < len) n = '0' + n; return n; }
+                        function render() {
+                          var prefix = (document.getElementById('scale_prefix').value || '').replace(/\D/g, '');
+                          var cd = parseInt(document.getElementById('scale_code_digits').value, 10) || 0;
+                          var qd = parseInt(document.getElementById('scale_qty_digits').value, 10) || 0;
+                          var from = parseInt(document.getElementById('scale_from').value, 10) || 0;
+                          var div = parseInt(document.getElementById('scale_qty_divisor').value, 10) || 1;
+                          var on = document.getElementById('scale_enabled').checked;
+                          var qtyRaw = Math.min(1500, Math.pow(10, qd) - 1);
+                          document.getElementById('scaleExample').textContent = on && cd > 0 && qd > 0
+                            ? 'مثال: ' + prefix + pad(from, cd) + pad(qtyRaw, qd) + ' = الصنف ' + from + '، الكمية ' + (qtyRaw / div) + ' (الطول ' + (prefix.length + cd + qd) + ' + خانة تحقق اختيارية)'
+                            : '';
+                        }
+                        document.addEventListener('input', function (e) { if (e.target.closest('#scaleFields')) render(); });
+                        document.getElementById('scale_enabled').addEventListener('change', render);
+                        render();
+                      })();
+                      </script>
+                      <?php } ?>
                     </div>
                     <hr class="my-3">
                     <h5 class="text-muted mb-3"><i class="fas fa-link ml-2"></i> الحسابات الافتراضية للكاشير</h5>

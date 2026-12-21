@@ -251,8 +251,42 @@ foreach ($values as $i => $_) {
 $stmt->bind_param($types, ...$refs);
 
 if ($stmt->execute()) {
-    $_SESSION['settings_saved_message'] = 'تم حفظ الإعدادات بنجاح';
     $stmt->close();
+    if (array_key_exists('sales_value_affects', $rowstg ?? [])) {
+        $sales_value_affects = ($_POST['sales_value_affects'] ?? '') === 'qty' ? 'qty' : 'price';
+        $purchase_value_affects = ($_POST['purchase_value_affects'] ?? '') === 'qty' ? 'qty' : 'price';
+        $stmtVa = $conn->prepare('UPDATE settings SET sales_value_affects = ?, purchase_value_affects = ? WHERE 1');
+        $stmtVa->bind_param('ss', $sales_value_affects, $purchase_value_affects);
+        $stmtVa->execute();
+        $stmtVa->close();
+    }
+    if (array_key_exists('scale_enabled', $rowstg ?? [])) {
+        $scale_enabled = isset($_POST['scale_enabled']) ? 1 : 0;
+        $scale_prefix = preg_replace('/\D/', '', (string) ($_POST['scale_prefix'] ?? '')) ?? '';
+        $scale_prefix = substr($scale_prefix, 0, 6);
+        $scale_code_digits = max(1, min(9, (int) ($_POST['scale_code_digits'] ?? 4)));
+        $scale_qty_digits = max(1, min(9, (int) ($_POST['scale_qty_digits'] ?? 5)));
+        $scale_qty_divisor = max(1, (int) ($_POST['scale_qty_divisor'] ?? 1000));
+        $scale_from = max(1, (int) ($_POST['scale_from'] ?? 1));
+        $scale_to = max($scale_from, (int) ($_POST['scale_to'] ?? $scale_from));
+        $scale_max = (int) str_repeat('9', $scale_code_digits);
+        if ($scale_enabled && $scale_prefix === '') {
+            $scaleMsg = 'تم الحفظ، لكن أصناف الميزان لم تُفعَّل: الرقم الثابت مطلوب';
+            $scale_enabled = 0;
+        }
+        if ($scale_to > $scale_max) {
+            $scale_to = $scale_max;
+            $scale_from = min($scale_from, $scale_to);
+        }
+        $stmtSc = $conn->prepare(
+            'UPDATE settings SET scale_enabled = ?, scale_prefix = ?, scale_code_digits = ?, scale_qty_digits = ?,
+                scale_qty_divisor = ?, scale_from = ?, scale_to = ? WHERE 1'
+        );
+        $stmtSc->bind_param('isiiiii', $scale_enabled, $scale_prefix, $scale_code_digits, $scale_qty_digits, $scale_qty_divisor, $scale_from, $scale_to);
+        $stmtSc->execute();
+        $stmtSc->close();
+    }
+    $_SESSION['settings_saved_message'] = $scaleMsg ?? 'تم حفظ الإعدادات بنجاح';
     header('location:../dashboard.php');
     exit();
 }

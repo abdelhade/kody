@@ -12,6 +12,8 @@ $search = isset($_GET['search']) ? $_GET['search'] : null;
 $filter_delivery = isset($_GET['delivery_person']) ? intval($_GET['delivery_person']) : 0;
 $filter_order_type = isset($_GET['order_type']) ? trim($_GET['order_type']) : '';
 $filter_pro_tybe = isset($_GET['pro_tybe']) ? intval($_GET['pro_tybe']) : 0;
+$id_from = isset($_GET['id_from']) ? max(0, intval($_GET['id_from'])) : 0;
+$id_to = isset($_GET['id_to']) ? max(0, intval($_GET['id_to'])) : 0;
 $date_field = isset($_GET['date_field']) && in_array($_GET['date_field'], ['pro_date', 'crtime']) ? $_GET['date_field'] : 'pro_date';
 $allowed_order_types = ['takeaway', 'table', 'delivery', 'dine_in'];
 if (!in_array($filter_order_type, $allowed_order_types, true)) {
@@ -64,6 +66,16 @@ if ($filter_order_type !== '') {
 if ($filter_pro_tybe > 0 && ($q === 'all' || $q === '')) {
     $extraFilter .= " AND ot.pro_tybe = $filter_pro_tybe";
 }
+// فلتر المعرّف (ot.id): من فقط = معرّف واحد بالظبط، من + إلى = رينج، إلى فقط = لحد المعرّف ده
+if ($id_from > 0 && $id_to > 0) {
+    $idLo = min($id_from, $id_to);
+    $idHi = max($id_from, $id_to);
+    $extraFilter .= " AND ot.id BETWEEN $idLo AND $idHi";
+} elseif ($id_from > 0) {
+    $extraFilter .= " AND ot.id = $id_from";
+} elseif ($id_to > 0) {
+    $extraFilter .= " AND ot.id <= $id_to";
+}
 
 // Sorting
 $sort = isset($_GET['sort']) ? trim($_GET['sort']) : '';
@@ -88,6 +100,7 @@ $sort_map = [
     'emp' => 'emp.aname',
     'driver' => 'drv.aname',
     'user' => 'u.uname',
+    'shift' => 'ot.shift_id',
 ];
 
 $order_by = "ot.id DESC";
@@ -133,6 +146,15 @@ $select_fields = "ot.*,
     emp.aname AS emp_name, 
     u.uname AS user_name, 
     pt.pname AS pro_type_name,
+    (CASE
+        WHEN ot.pro_tybe IN (3, 9, 11) OR (ot.pro_tybe = 10 AND IFNULL(ot.info, '') LIKE '%مردود مبيعات%') THEN 1
+        WHEN ot.pro_tybe IN (1, 2, 16) AND EXISTS (
+            SELECT 1 FROM ot_head sd
+            WHERE sd.id = ot.op2 AND sd.isdeleted = 0
+              AND (sd.pro_tybe IN (3, 9, 11) OR (sd.pro_tybe = 10 AND IFNULL(sd.info, '') LIKE '%مردود مبيعات%'))
+        ) THEN 1
+        ELSE 0
+    END) AS in_shift_scope,
     ($line_cost_sql) AS line_cost,
     (COALESCE(ot.fat_net, 0) - ($line_cost_sql)) AS profit_after_disc";
 
@@ -395,6 +417,14 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                 </select>
                             </div>
                             <div class="col-md-2 col-sm-6 col-12 mb-2">
+                                <label>المعرّف (رقم أو من)</label>
+                                <input class="form-control" type="number" min="1" value="<?= $id_from > 0 ? $id_from : '' ?>" name="id_from" placeholder="مثلاً 2145">
+                            </div>
+                            <div class="col-md-2 col-sm-6 col-12 mb-2">
+                                <label>إلى معرّف (رينج)</label>
+                                <input class="form-control" type="number" min="1" value="<?= $id_to > 0 ? $id_to : '' ?>" name="id_to" placeholder="مثلاً 2179">
+                            </div>
+                            <div class="col-md-2 col-sm-6 col-12 mb-2">
                                 <label>بحث (رقم الفاتورة، <?= $q === 'purchase' ? 'المورد' : 'العميل' ?>، البيان)</label>
                                 <input class="form-control" type="text" value="<?= htmlspecialchars($search ?? '') ?>" name="search" placeholder="ابحث هنا...">
                             </div>
@@ -440,7 +470,8 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     <th class="sortable text-nowrap" data-col="12" data-type="text" data-sort-key="driver" title="انقر للترتيب">الطيار <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="13" data-type="number" data-sort-key="profit" title="الربح بعد خصم الفاتورة (الصافي − التكلفة)">الربح بعد الخصم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                     <th class="sortable text-nowrap" data-col="14" data-type="text" data-sort-key="user" title="انقر للترتيب">المستخدم <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
-                                    <th class="sortable text-nowrap" data-col="15" data-type="number" data-sort-key="id" title="انقر للترتيب">معرف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="15" data-type="number" data-sort-key="shift" title="رقم الشيفت: أخضر = مفتوح، بني = مقفول">الشيفت <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
+                                    <th class="sortable text-nowrap" data-col="16" data-type="number" data-sort-key="id" title="انقر للترتيب">معرف <i class="fa fa-sort text-muted sort-icon ms-1"></i></th>
                                 </tr>
                                 <tr id="filterRow" style="display: none;">
                                     <td></td>
@@ -458,6 +489,7 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="12" placeholder="فلتر..."></td>
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="13" placeholder="فلتر..."></td>
                                     <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="14" placeholder="فلتر..."></td>
+                                    <td><input type="text" class="form-control form-control-sm column-filter" data-col-idx="15" placeholder="فلتر..."></td>
                                     <td></td>
                                 </tr>
                             </thead>
@@ -602,6 +634,25 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                             <?php endif; ?>
                                          </td>
                                         <td data-sort="<?= htmlspecialchars($user_display) ?>"><?= htmlspecialchars($user_display) ?></td>
+                                        <?php
+                                        // الشيفت: أخضر = مفتوح (لسه متقفلش)، بني = مقفول برقمه. مستندات برّه نطاق المبيعات = —
+                                        $rowShiftId = (int) ($rowop['shift_id'] ?? 0);
+                                        $inShiftScope = (int) ($rowop['in_shift_scope'] ?? 0) === 1;
+                                        if ($rowShiftId > 0) {
+                                            $shiftSort = $rowShiftId;
+                                            $shiftText = 'شيفت #' . $rowShiftId;
+                                            $shiftHtml = '<span class="badge" style="background:#795548;color:#fff;" title="شيفت مقفول">' . htmlspecialchars($shiftText) . '</span>';
+                                        } elseif ($inShiftScope) {
+                                            $shiftSort = 0;
+                                            $shiftText = 'مفتوح';
+                                            $shiftHtml = '<span class="badge badge-success" style="background:#28a745;color:#fff;" title="شيفت مفتوح لسه ما اتقفلش">مفتوح</span>';
+                                        } else {
+                                            $shiftSort = -1;
+                                            $shiftText = '';
+                                            $shiftHtml = '<span class="text-muted">—</span>';
+                                        }
+                                        ?>
+                                        <td class="text-center" data-sort="<?= $shiftSort ?>"><?= $shiftHtml ?></td>
                                         <td data-sort="<?= (int)$rowop['id'] ?>">
                                             <?= $rowop['id'] ?>
                                             <?php if ($canViewInvoiceProfit) { ?>
@@ -816,6 +867,8 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                             if ($filter_delivery > 0) $filter_params .= "&delivery_person=" . $filter_delivery;
                             if ($filter_order_type !== '') $filter_params .= "&order_type=" . urlencode($filter_order_type);
                             if ($filter_pro_tybe > 0) $filter_params .= "&pro_tybe=" . $filter_pro_tybe;
+                            if ($id_from > 0) $filter_params .= "&id_from=" . $id_from;
+                            if ($id_to > 0) $filter_params .= "&id_to=" . $id_to;
                             if ($date_field !== 'pro_date') $filter_params .= "&date_field=" . urlencode($date_field);
                             if (!empty($sort)) $filter_params .= "&sort=" . urlencode($sort);
                             if (!empty($dir)) $filter_params .= "&dir=" . urlencode(strtolower($dir));

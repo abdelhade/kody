@@ -166,6 +166,30 @@ $(document).ready(function() {
         updateTotal();
     });
 
+    // تغيير القيمة: يعدّل السعر أو الكمية حسب الإعدادات
+    const lineEdit = window.KODY_LINE_EDIT || { price: false, value: false, affects: 'price' };
+    $(document).on('input', '.subtotal:not([readonly])', function() {
+        let row = $(this).closest('tr');
+        let value = parseFloat($(this).val()) || 0;
+        let qtyInput = row.find('.quantityInput');
+        let priceInput = row.find('.priceInput');
+        if (lineEdit.affects === 'qty') {
+            let price = parseFloat(priceInput.val()) || 0;
+            if (price > 0) qtyInput.val(parseFloat((value / price).toFixed(3)));
+        } else {
+            let qty = parseFloat(qtyInput.val()) || 0;
+            if (qty > 0) priceInput.val(parseFloat((value / qty).toFixed(4)));
+        }
+        updateTotal();
+    });
+    $(document).on('change', '.subtotal:not([readonly])', function() {
+        let row = $(this).closest('tr');
+        let qty = parseFloat(row.find('.quantityInput').val()) || 0;
+        let price = parseFloat(row.find('.priceInput').val()) || 0;
+        $(this).val((qty * price).toFixed(2));
+        updateTotal();
+    });
+
     function closeQtyFracMenu() {
         $('#qtyFracMenu').attr('hidden', true).removeData('row');
     }
@@ -253,30 +277,16 @@ $(document).ready(function() {
     });
 
     function searchItemSupermarket(barcode) {
-        // Handle Scale Barcodes based on config
-        let searchCode = barcode;
-        let scaleWeight = 0;
-        
-        if (typeof posConfig !== 'undefined' && posConfig.scale_barcode && posConfig.scale_barcode.enabled) {
-            let conf = posConfig.scale_barcode;
-            if (barcode.length === conf.barcode_length && barcode.startsWith(conf.prefix)) {
-                let codeStart = conf.item_code_start - 1;
-                let weightStart = conf.weight_start - 1;
-                searchCode = barcode.substr(codeStart, conf.item_code_length);
-                let rawWeight = barcode.substr(weightStart, conf.weight_length);
-                scaleWeight = parseInt(rawWeight) / conf.weight_divisor;
-            }
-        }
-
+        // باركود الميزان بيتفكّ في السيرفر (item.scale_qty)
         $.ajax({
             url: 'ajax/search_item_supermarket.php',
             method: 'POST',
-            data: { barcode: searchCode },
+            data: { barcode: barcode },
             success: function(response) {
                 try {
                     let data = typeof response === 'string' ? JSON.parse(response) : response;
                     if (data.success) {
-                        let qtyToAdd = scaleWeight > 0 ? scaleWeight : 1;
+                        let qtyToAdd = parseFloat(data.item.scale_qty) > 0 ? parseFloat(data.item.scale_qty) : 1;
                         addItemToTable(data.item, qtyToAdd);
                     } else {
                         Swal.fire({
@@ -332,12 +342,12 @@ $(document).ready(function() {
                     </td>
                     <td>
                         <input type="number" class="form-control text-center priceInput fw-bold" 
-                               value="${linePrice.toFixed(2)}" name="itmprice[]" step="0.01" readonly>
+                               value="${linePrice.toFixed(2)}" name="itmprice[]" step="any" ${lineEdit.price ? '' : 'readonly'}>
                     </td>
                     <td>
                         <input type="hidden" name="itmdisc[]" value="0">
                         <input type="text" class="form-control text-center subtotal fw-bold bg-light text-danger fs-5 border-0" 
-                               readonly value="${subtotal.toFixed(2)}" name="itmval[]">
+                               ${lineEdit.value ? '' : 'readonly'} value="${subtotal.toFixed(2)}" name="itmval[]">
                     </td>
                     <td class="text-center">
                         <button type="button" class="btn btn-danger btn-lg delRow"><i class="fas fa-trash"></i></button>

@@ -25,6 +25,7 @@ $usid = $_SESSION['userid'];
 // تضمين فئات النظام الجديد
 require_once('../classes/InvoiceElementFactory.php');
 require_once('../classes/InvoiceProcessor.php');
+require_once('../classes/InvoiceAudit.php');
 
 // تعريف ثوابت أنواع الفواتير
 
@@ -123,7 +124,10 @@ if (!$isBarcodePrintDoc && $pro_tybe === InvoiceProcessor::INVOICE_TYPES['STORE_
 $prevent_negative_stock = !Can::check('stock.sell_negative');
 $lineErrors = $isBarcodePrintDoc
     ? []
-    : InvoiceProcessor::validateInvoiceLines($pro_tybe, $_POST, $conn, $store_id, $prevent_negative_stock, $ot_id);
+    : array_merge(
+        InvoiceProcessor::validateInvoiceLines($pro_tybe, $_POST, $conn, $store_id, $prevent_negative_stock, $ot_id),
+        InvoiceProcessor::validateLinePrices($conn, $pro_tybe, $_POST, $rowstg ?? [], $ot_id)
+    );
 if ($lineErrors) {
     die(implode(' — ', $lineErrors));
 }
@@ -187,6 +191,7 @@ if ($paid > 0 && $fund_id == 0) {
 // بدء المعاملة لضمان تماسك البيانات
 try {
     $conn->begin_transaction();
+    $audit_before = InvoiceAudit::snapshot($conn, (int) $ot_id);
     
     // حساب النسب المئوية
     $fat_disc_per = isset($_POST['headdisc_pct']) ? floatval($_POST['headdisc_pct']) : (($headtotal > 0 && $headdisc > 0) ? number_format($headdisc/$headtotal*100, 2) : 0);
@@ -286,6 +291,9 @@ try {
     $conn->commit();
     
     InvoiceProcessor::syncItemQuantities($conn, (int) $ot_id);
+
+    // سجل التعديلات (بعد الـ commit، وفشله ما بيأثرش على الحفظ)
+    InvoiceAudit::logEdit($conn, (int) $ot_id, $audit_before, (int) $usid);
     
     // تسجيل العملية
     $process_types = [

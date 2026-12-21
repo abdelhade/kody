@@ -2851,6 +2851,200 @@ class InvoiceProcessor {
         return $lines;
     }
 
+    /** أنواع البيع اللي تغيير سعر السطر فيها محتاج invoices.change_price */
+    public static function isSalesSide(int $proTybe): bool
+    {
+        return in_array($proTybe, [
+            self::INVOICE_TYPES['SALES'],
+            self::INVOICE_TYPES['POS'],
+            self::INVOICE_TYPES['SALES_RETURN'],
+            self::INVOICE_TYPES['SALES_ORDER'],
+            self::INVOICE_TYPES['OFFER'],
+        ], true);
+    }
+
+    public static function isPurchaseSide(int $proTybe): bool
+    {
+        return in_array($proTybe, [
+            self::INVOICE_TYPES['PURCHASE'],
+            self::INVOICE_TYPES['PURCHASE_RETURN'],
+            self::INVOICE_TYPES['PURCHASE_ORDER'],
+        ], true);
+    }
+
+    /** المستخدم الفعلي للسطر: في الكاشير بباركود الدخول هو pos_user_id */
+    public static function actingUserId(int $proTybe): int
+    {
+        if ($proTybe === self::INVOICE_TYPES['POS'] && !empty($_SESSION['pos_user_id'])) {
+            return (int) $_SESSION['pos_user_id'];
+        }
+        return Can::userId();
+    }
+
+    /**
+     * صلاحيات تعديل سطر الفاتورة (للواجهة والسيرفر).
+     * affects: تغيير القيمة بيعدّل السعر ولا الكمية (من الإعدادات).
+     * في وضع "السعر" تغيير القيمة = تغيير سعر، فمحتاج الصلاحيتين في فواتير البيع.
+     *
+     * @return array{price:bool,value:bool,affects:string}
+     */
+    public static function lineEditFlags(mysqli $conn, int $proTybe, array $rowstg): array
+    {
+        $salesSide = self::isSalesSide($proTybe);
+        $affects = ($rowstg[$salesSide ? 'sales_value_affects' : 'purchase_value_affects'] ?? 'price') === 'qty' ? 'qty' : 'price';
+        // قبل تشغيل migration 070 الصلاحيات مش موجودة: نسيب السلوك القديم
+        if (!array_key_exists('sales_value_affects', $rowstg)) {
+            return ['price' => true, 'value' => false, 'affects' => $affects];
+        }
+        $userId = self::actingUserId($proTybe);
+        $canPrice = !$salesSide || Can::userCan($conn, $userId, 'invoices.change_price');
+        $canValue = ($salesSide || self::isPurchaseSide($proTybe))
+            && Can::userCan($conn, $userId, 'invoices.change_value')
+            && ($affects === 'qty' || $canPrice);
+        return ['price' => $canPrice, 'value' => $canValue, 'affects' => $affects];
+    }
+
+    /**
+     * آخر سعر بيع (وحدة أساسية) لكل صنف عند عميل.
+     *
+     * @param list<int> $itemIds
+     * @return array<int, float>
+     */
+    public static function lastSaleBasePrices(mysqli $conn, int $clientId, array $itemIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $itemIds), fn ($id) => $id > 0)));
+        if ($clientId <= 0 || !$ids) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $conn->prepare(
+            "SELECT fd.item_id, fd.price, fd.u_val, h.pro_tybe, h.acc1, h.acc2
+             FROM fat_details fd
+             INNER JOIN ot_head h ON h.id = fd.pro_id
+             WHERE fd.item_id IN ($placeholders)
+               AND COALESCE(fd.isdeleted, 0) = 0
+               AND COALESCE(h.isdeleted, 0) = 0
+               AND h.pro_tybe IN (3, 9)
+               AND (h.acc2 = ? OR (h.pro_tybe = 9 AND h.acc1 = ?))
+             ORDER BY h.id DESC, fd.id DESC"
+        );
+        if (!$stmt) {
+            return [];
+        }
+        $params = array_merge($ids, [$clientId, $clientId]);
+        $stmt->bind_param(str_repeat('i', count($params)), ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $prices = [];
+        while ($row = $result->fetch_assoc()) {
+            $itemId = (int) $row['item_id'];
+            if (isset($prices[$itemId])) {
+                continue;
+            }
+            // كاشير الملابس بيحفظ سعر الوحدة المختارة مش الأساسية
+            $clothesSale = (int) $row['pro_tybe'] === 9
+                && (int) $row['acc1'] === $clientId
+                && (int) $row['acc2'] !== $clientId;
+            $base = (float) $row['price'];
+            if ($clothesSale) {
+                $unit = (float) $row['u_val'];
+                $base = $base / ($unit > 0 ? $unit : 1);
+            }
+            if ($base > 0) {
+                $prices[$itemId] = round($base, 4);
+            }
+        }
+        $stmt->close();
+        return $prices;
+    }
+
+    /**
+     * فواتير البيع: سعر السطر لازم يساوي سعر قائمة الصنف لو المستخدم معندوش invoices.change_price.
+     * المقبول كمان: السعر المحفوظ في الفاتورة وقت التعديل، وآخر سعر بيع للعميل في مردود المبيعات.
+     */
+    public static function validateLinePrices(mysqli $conn, int $proTybe, array $post, array $rowstg, int $editingInvoiceId = 0): array
+    {
+        if (!self::isSalesSide($proTybe) || self::lineEditFlags($conn, $proTybe, $rowstg)['price']) {
+            return [];
+        }
+        $names = $post['itmname'] ?? [];
+        if (!is_array($names)) {
+            return [];
+        }
+        $listId = max(1, (int) ($post['price_list'] ?? 1));
+
+        $oldPrices = [];
+        if ($editingInvoiceId > 0) {
+            $stmtOld = $conn->prepare('SELECT item_id, price, u_val FROM fat_details WHERE fatid = ? AND isdeleted = 0');
+            $stmtOld->bind_param('i', $editingInvoiceId);
+            $stmtOld->execute();
+            $resOld = $stmtOld->get_result();
+            while ($old = $resOld->fetch_assoc()) {
+                $oldUVal = (float) $old['u_val'] > 0 ? (float) $old['u_val'] : 1;
+                $oldPrices[(int) $old['item_id']][] = (float) $old['price'];
+                $oldPrices[(int) $old['item_id']][] = (float) $old['price'] * $oldUVal;
+            }
+            $stmtOld->close();
+        }
+
+        $lastSale = [];
+        if ($proTybe === self::INVOICE_TYPES['SALES_RETURN']) {
+            $lastSale = self::lastSaleBasePrices($conn, (int) ($post['acc2_id'] ?? 0), array_values($names));
+        }
+
+        $stmtItem = $conn->prepare('SELECT price1, price2, price3, market_price FROM myitems WHERE id = ? LIMIT 1');
+        $stmtUnits = $conn->prepare(
+            'SELECT price1, price2, price3 FROM item_units
+             WHERE item_id = ? AND ABS(u_val - ?) < 0.0001 AND COALESCE(isdeleted, 0) = 0'
+        );
+
+        $errors = [];
+        $rowNo = 0;
+        foreach ($names as $index => $itemId) {
+            if ($itemId === '' || $itemId === null) {
+                continue;
+            }
+            $rowNo++;
+            $itemId = (int) $itemId;
+            $price = (float) ($post['itmprice'][$index] ?? 0);
+            $uVal = (float) ($post['u_val'][$index] ?? 1);
+            if ($uVal <= 0) {
+                $uVal = 1;
+            }
+
+            $allowed = $oldPrices[$itemId] ?? [];
+            if (isset($lastSale[$itemId])) {
+                $allowed[] = $lastSale[$itemId] * $uVal;
+            }
+            $stmtUnits->bind_param('id', $itemId, $uVal);
+            $stmtUnits->execute();
+            $resUnits = $stmtUnits->get_result();
+            while ($unit = $resUnits->fetch_assoc()) {
+                $allowed[] = self::tierPrice($unit, $listId);
+            }
+            $stmtItem->bind_param('i', $itemId);
+            $stmtItem->execute();
+            $item = $stmtItem->get_result()->fetch_assoc();
+            if ($item) {
+                $allowed[] = self::tierPrice($item, $listId) * $uVal;
+            }
+
+            $matched = false;
+            foreach ($allowed as $allowedPrice) {
+                if (abs($allowedPrice - $price) < 0.01) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                $errors[] = 'سطر ' . $rowNo . ': غير مسموح لك بتغيير سعر الصنف';
+            }
+        }
+        $stmtItem->close();
+        $stmtUnits->close();
+        return $errors;
+    }
+
     /**
      * جلب فاتورة نشطة أو رمي استثناء
      */

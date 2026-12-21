@@ -19,6 +19,21 @@ function kody_pos_lookup_barcode(mysqli $conn, string $barcode): ?array
         return null;
     }
 
+    // باركود ميزان: رقم الصنف + الكمية. لو الصنف مش موجود نكمّل كباركود عادي.
+    require_once __DIR__ . '/scale_barcode.php';
+    $scale = kody_scale_parse(kody_scale_config($GLOBALS['rowstg'] ?? []), $barcode);
+    if ($scale !== null) {
+        $cfg = kody_scale_config($GLOBALS['rowstg'] ?? []);
+        foreach (kody_scale_find_item_barcode($cfg, $scale['plu']) as $pluBarcode) {
+            $item = kody_pos_lookup_item_barcode($conn, $pluBarcode)
+                ?? kody_pos_lookup_unit_barcode($conn, $pluBarcode);
+            if ($item !== null) {
+                $item['scale_qty'] = $scale['qty'];
+                return $item;
+            }
+        }
+    }
+
     $item = kody_pos_lookup_item_barcode($conn, $barcode);
     if ($item !== null) {
         return $item;
