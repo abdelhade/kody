@@ -300,8 +300,36 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
 }
 $summary_net = $summary_sales - $summary_returns;
 $summary_net_after = $summary_sales_net - $summary_returns_net;
-?>
 
+// خيارات العرض المحفوظة في الكوكيز (أعمدة مخفية / كروت الملخص / عرض مضغوط)
+$opsViewCols = 17; // عدد أعمدة الجدول (آخر عمود = معرف/عمليات ومينفعش يتخفى)
+$opsView = ['hidden' => [], 'summary' => 1, 'compact' => 0];
+if (!empty($_COOKIE['ops_summary_view'])) {
+    $opsCookie = json_decode((string) $_COOKIE['ops_summary_view'], true);
+    if (is_array($opsCookie)) {
+        foreach ((array) ($opsCookie['hidden'] ?? []) as $hiddenIdx) {
+            $hiddenIdx = (int) $hiddenIdx;
+            if ($hiddenIdx >= 0 && $hiddenIdx < $opsViewCols - 1) {
+                $opsView['hidden'][$hiddenIdx] = $hiddenIdx;
+            }
+        }
+        $opsView['hidden'] = array_values($opsView['hidden']);
+        $opsView['summary'] = (isset($opsCookie['summary']) && (int) $opsCookie['summary'] === 0) ? 0 : 1;
+        $opsView['compact'] = !empty($opsCookie['compact']) ? 1 : 0;
+    }
+}
+$opsViewCss = '';
+foreach ($opsView['hidden'] as $hiddenIdx) {
+    $opsViewCss .= '#operationsTable tr > :nth-child(' . ($hiddenIdx + 1) . '){display:none !important}';
+}
+if (!$opsView['summary']) {
+    $opsViewCss .= '.summary-cards{display:none !important}';
+}
+if ($opsView['compact']) {
+    $opsViewCss .= '#operationsTable td,#operationsTable th{padding:.15rem .3rem !important;font-size:.82rem}';
+}
+?>
+<style id="opsViewStyle"><?= $opsViewCss ?></style>
 
 <div class="content-wrapper">
 
@@ -349,6 +377,27 @@ $summary_net_after = $summary_sales_net - $summary_returns_net;
                                 'summarySelector' => '#dailySalesSummary',
                             ]
                         ) ?>
+                        <div class="d-inline-block position-relative ml-2" id="opsViewWrap">
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="opsViewBtn" title="اختيار الأعمدة وخيارات العرض (بتتحفظ على الجهاز)">
+                                <i class="fa fa-sliders-h"></i> خيارات العرض
+                            </button>
+                            <div id="opsViewPanel" class="card shadow" style="display:none; position:absolute; z-index:1050; top:100%; right:0; min-width:300px; max-height:70vh; overflow:auto; margin-top:4px;">
+                                <div class="card-body p-2 text-right">
+                                    <div class="font-weight-bold mb-1">الأعمدة</div>
+                                    <div id="opsViewCols" class="row no-gutters"></div>
+                                    <hr class="my-2">
+                                    <div class="custom-control custom-checkbox mb-1">
+                                        <input type="checkbox" class="custom-control-input" id="opsViewSummary">
+                                        <label class="custom-control-label" for="opsViewSummary">إظهار كروت الملخص</label>
+                                    </div>
+                                    <div class="custom-control custom-checkbox mb-2">
+                                        <input type="checkbox" class="custom-control-input" id="opsViewCompact">
+                                        <label class="custom-control-label" for="opsViewCompact">عرض مضغوط (صفوف أصغر)</label>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="opsViewReset">إعادة الضبط</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <form action="" method="get" id="filterForm">
                     <?php
@@ -1443,6 +1492,132 @@ function printBrutal() {
         cb.addEventListener('change', function() {
             writeCookie(cb.checked ? '1' : '0');
             applyLinks(cb.checked);
+        });
+    });
+})();
+</script>
+<script>
+// خيارات العرض (أعمدة / كروت الملخص / مضغوط) محفوظة في كوكي ops_summary_view
+(function() {
+    var COOKIE = 'ops_summary_view';
+    var LOCKED_LAST = true; // آخر عمود (معرف/عمليات) مينفعش يتخفى
+
+    function readState() {
+        var state = { hidden: [], summary: 1, compact: 0 };
+        try {
+            var m = document.cookie.match(/(?:^|; )ops_summary_view=([^;]*)/);
+            var v = m ? JSON.parse(decodeURIComponent(m[1])) : null;
+            if (v && typeof v === 'object') {
+                if (Array.isArray(v.hidden)) {
+                    state.hidden = v.hidden.map(Number).filter(function(n) { return n >= 0; });
+                }
+                state.summary = (v.summary === 0 || v.summary === '0') ? 0 : 1;
+                state.compact = (v.compact === 1 || v.compact === '1') ? 1 : 0;
+            }
+        } catch (e) {}
+        return state;
+    }
+
+    function writeState(state) {
+        var exp = new Date();
+        exp.setFullYear(exp.getFullYear() + 1);
+        document.cookie = COOKIE + '=' + encodeURIComponent(JSON.stringify(state)) +
+            '; expires=' + exp.toUTCString() + '; path=/; SameSite=Lax';
+    }
+
+    function buildCss(state) {
+        var css = '';
+        state.hidden.forEach(function(i) {
+            css += '#operationsTable tr > :nth-child(' + (i + 1) + '){display:none !important}';
+        });
+        if (!state.summary) css += '.summary-cards{display:none !important}';
+        if (state.compact) css += '#operationsTable td,#operationsTable th{padding:.15rem .3rem !important;font-size:.82rem}';
+        return css;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var table = document.getElementById('operationsTable');
+        var btn = document.getElementById('opsViewBtn');
+        var panel = document.getElementById('opsViewPanel');
+        var colsBox = document.getElementById('opsViewCols');
+        var styleEl = document.getElementById('opsViewStyle');
+        if (!table || !btn || !panel || !colsBox || !styleEl) return;
+
+        var state = readState();
+        var ths = table.querySelectorAll('thead tr:first-child th');
+        var colCount = ths.length - (LOCKED_LAST ? 1 : 0);
+
+        function colLabel(th) {
+            var c = th.cloneNode(true);
+            c.querySelectorAll('.sort-icon, small, br').forEach(function(n) { n.remove(); });
+            return (c.textContent || '').replace(/\s+/g, ' ').trim() || ('عمود ' + (th.cellIndex + 1));
+        }
+
+        function save() {
+            writeState({ hidden: state.hidden, summary: state.summary, compact: state.compact });
+            styleEl.textContent = buildCss(state);
+        }
+
+        for (var i = 0; i < colCount; i++) {
+            (function(idx) {
+                var id = 'opsViewCol' + idx;
+                var wrap = document.createElement('div');
+                wrap.className = 'col-6 custom-control custom-checkbox';
+                wrap.style.paddingRight = '1.5rem';
+                var input = document.createElement('input');
+                input.type = 'checkbox';
+                input.className = 'custom-control-input ops-view-col';
+                input.id = id;
+                input.setAttribute('data-idx', idx);
+                input.checked = state.hidden.indexOf(idx) === -1;
+                var label = document.createElement('label');
+                label.className = 'custom-control-label';
+                label.setAttribute('for', id);
+                label.textContent = colLabel(ths[idx]);
+                wrap.appendChild(input);
+                wrap.appendChild(label);
+                colsBox.appendChild(wrap);
+            })(i);
+        }
+
+        var cbSummary = document.getElementById('opsViewSummary');
+        var cbCompact = document.getElementById('opsViewCompact');
+
+        function syncControls() {
+            colsBox.querySelectorAll('.ops-view-col').forEach(function(cb) {
+                cb.checked = state.hidden.indexOf(parseInt(cb.getAttribute('data-idx'), 10)) === -1;
+            });
+            cbSummary.checked = !!state.summary;
+            cbCompact.checked = !!state.compact;
+        }
+        syncControls();
+        styleEl.textContent = buildCss(state);
+
+        colsBox.addEventListener('change', function(e) {
+            var cb = e.target;
+            if (!cb.classList || !cb.classList.contains('ops-view-col')) return;
+            var idx = parseInt(cb.getAttribute('data-idx'), 10);
+            var pos = state.hidden.indexOf(idx);
+            if (cb.checked && pos !== -1) state.hidden.splice(pos, 1);
+            if (!cb.checked && pos === -1) state.hidden.push(idx);
+            save();
+        });
+        cbSummary.addEventListener('change', function() { state.summary = cbSummary.checked ? 1 : 0; save(); });
+        cbCompact.addEventListener('change', function() { state.compact = cbCompact.checked ? 1 : 0; save(); });
+        document.getElementById('opsViewReset').addEventListener('click', function() {
+            state = { hidden: [], summary: 1, compact: 0 };
+            save();
+            syncControls();
+        });
+
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        });
+        document.addEventListener('click', function(e) {
+            if (panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== btn) {
+                panel.style.display = 'none';
+            }
         });
     });
 })();
