@@ -2,12 +2,15 @@ $(document).ready(function() {
     let currentQty = 1;
     // مصدر خصم الفاتورة: 'val' = قيمة، 'pct' = نسبة (آخر حقل اتعدّل)
     let headDiscSource = 'val';
+    // رصيد العميل المختار (مدين − دائن): موجب = عليه، سالب = له، null = لسه بيتحمّل
+    let clientBalance = null;
+    const balanceCache = {};
 
     // Focus on barcode input initially and continually
     $('#barcodeInput').focus();
     
     $(document).on('click', function(e) {
-        if (!$(e.target).closest('input, button, select, a, .modal').length) {
+        if (!$(e.target).closest('input, button, select, a, .modal, .select2-container, .select2-dropdown').length) {
             $('#barcodeInput').focus();
         }
     });
@@ -153,6 +156,57 @@ $(document).ready(function() {
         $('#modal_paid_cash').val(paid.toFixed(2));
     }
 
+    function fmtBalance(b) {
+        if (b === null) return '—';
+        if (b > 0.004) return b.toFixed(2) + ' (عليه)';
+        if (b < -0.004) return Math.abs(b).toFixed(2) + ' (له)';
+        return '0.00';
+    }
+
+    function balanceClass(b) {
+        if (b === null || Math.abs(b) <= 0.004) return 'text-muted';
+        return b > 0 ? 'text-danger' : 'text-success';
+    }
+
+    function setBalanceLabel($el, text, b) {
+        $el.text(text).removeClass('text-muted text-danger text-success').addClass(balanceClass(b));
+    }
+
+    // المتبقي تحت العميل وفي شاشة الدفع (وبعد الفاتورة الحالية)
+    function paintBalance() {
+        const b = clientBalance;
+        setBalanceLabel($('#clientBalanceLabel'), 'المتبقي: ' + fmtBalance(b), b);
+        setBalanceLabel($('#modal_client_balance'), fmtBalance(b), b);
+
+        let after = null;
+        if (b !== null) {
+            const net = getNet();
+            const paid = Math.min(Math.max(parseFloat($('#modal_paid_cash').val()) || 0, 0), net);
+            const unpaid = net - paid;
+            after = isReturnMode() ? b - unpaid : b + unpaid;
+        }
+        setBalanceLabel($('#modal_client_balance_after'), fmtBalance(after), after);
+    }
+
+    function loadClientBalance() {
+        const id = $('#posClientSelect').val();
+        clientBalance = null;
+        paintBalance();
+        if (!id) return;
+        const editId = $('#edit_order_id').val() || 0;
+        const key = id + ':' + editId;
+        const req = balanceCache[key] || (balanceCache[key] = $.getJSON('ajax/account_balance.php', { id: id, exclude_op: editId }));
+        req.done(function(res) {
+            if ($('#posClientSelect').val() !== id) return;
+            clientBalance = (res && res.success) ? (parseFloat(res.balance) || 0) : null;
+            paintBalance();
+        }).fail(function() {
+            delete balanceCache[key];
+        });
+    }
+
+    $(document).on('change', '#posClientSelect', loadClientBalance);
+
     function refreshChange() {
         const ret = isReturnMode();
         const mode = currentPayMode();
@@ -165,6 +219,7 @@ $(document).ready(function() {
             value = Math.max(paid - net, 0);
         }
         $('#modal_change').text(value.toFixed(2) + '  ');
+        paintBalance();
         // مردود نقدي: مفيش "باقي" يتصرف
         $('#modal_change').closest('.col-12').toggleClass('d-none', ret && mode === 'cash');
     }
@@ -272,6 +327,34 @@ $(document).ready(function() {
         $('#barcodeInput').focus();
     });
 
+    // بحث في العملاء بالاسم أو الكود أو الهاتف
+    (function initClientSearch() {
+        const $sel = $('#posClientSelect');
+        if (!$sel.length || !$.fn.select2) return;
+        $sel.select2({
+            dir: 'rtl',
+            language: 'ar',
+            width: '100%',
+            placeholder: 'ابحث عن عميل...',
+            matcher: function(params, data) {
+                const term = $.trim(params.term || '').toLowerCase();
+                if (term === '') return data;
+                const el = data.element;
+                const hay = [
+                    data.text || '',
+                    el ? (el.getAttribute('data-code') || '') : '',
+                    el ? (el.getAttribute('data-phone') || '') : ''
+                ].join(' ').toLowerCase();
+                return term.split(/\s+/).every(function(w) { return hay.indexOf(w) !== -1; }) ? data : null;
+            }
+        });
+        $sel.on('select2:close', function() {
+            setTimeout(function() { $('#barcodeInput').focus(); }, 0);
+        });
+    })();
+
+    loadClientBalance();
+
     // عميل جديد من الفاتورة (+)
     $('#newClientModal').on('shown.bs.modal', function() {
         $('#newClientName').trigger('focus');
@@ -304,6 +387,8 @@ $(document).ready(function() {
                     .val(res.id)
                     .text(res.name)
                     .attr('data-cash-only', '0')
+                    .attr('data-code', res.code || '')
+                    .attr('data-phone', res.phone || '')
                     .attr('data-price-list', res.price_list || 1);
                 $sel.append($opt).val(res.id).trigger('change');
                 const el = document.getElementById('newClientModal');

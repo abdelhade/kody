@@ -266,13 +266,14 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                         $isSup = (!empty($rowstg['allow_all_accounts']) && strpos((string)$rowclient['code'], '211') === 0);
                                         $displayName = htmlspecialchars($rowclient['aname']) . ($isSup ? ' (مورد)' : '');
                                     ?>
-                                    <option <?= $selected ?> value="<?= $rowclient['id'] ?>" data-cash-only="<?= !empty($rowclient['cash_only']) ? 1 : 0 ?>" data-price-list="<?= max(1, (int) ($rowclient['price_list'] ?? 1)) ?>"><?= $displayName ?></option>
+                                    <option <?= $selected ?> value="<?= $rowclient['id'] ?>" data-code="<?= htmlspecialchars((string) ($rowclient['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-phone="<?= htmlspecialchars((string) ($rowclient['phone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-cash-only="<?= !empty($rowclient['cash_only']) ? 1 : 0 ?>" data-price-list="<?= max(1, (int) ($rowclient['price_list'] ?? 1)) ?>"><?= $displayName ?></option>
                                     <?php } ?>
                                 </select>
                                 <?php if ($canAddPosClient) { ?>
                                 <button type="button" class="btn btn-success" id="btnNewPosClient" data-bs-toggle="modal" data-bs-target="#newClientModal" title="عميل جديد" aria-label="عميل جديد"><i class="fas fa-plus"></i></button>
                                 <?php } ?>
                                 </div>
+                                <small id="clientBalanceLabel" class="d-block mt-1 fw-bold text-muted">المتبقي: —</small>
                             </div>
                             <!-- الصندوق -->
                             <div class="col-6">
@@ -439,6 +440,14 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                     <span class="fw-bold text-dark"><i class="fas fa-user me-1"></i> العميل:</span>
                                     <span class="fw-bolder text-primary fs-5" id="modal_client_name">—</span>
                                 </div>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold text-dark">المتبقي على العميل:</span>
+                                    <span class="fw-bolder text-muted" id="modal_client_balance">—</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark">المتبقي بعد الفاتورة:</span>
+                                    <span class="fw-bolder text-muted" id="modal_client_balance_after">—</span>
+                                </div>
                                 <div class="btn-group w-100" role="group" aria-label="نوع الدفع">
                                     <input type="radio" class="btn-check" name="pay_mode" id="payModeCash" value="cash" autocomplete="off" checked>
                                     <label class="btn btn-outline-success fw-bold" for="payModeCash" id="payModeCashLabel"><i class="fas fa-money-bill-wave me-1"></i> نقدي</label>
@@ -572,6 +581,16 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
 
 <!-- Scripts (local only) -->
 <script>if (typeof jQuery === 'undefined') { document.write('<script src="assets/libs/jquery/jquery-3.6.0.min.js"><\/script>'); }</script>
+<link rel="stylesheet" href="plugins/select2/css/select2.min.css">
+<style>
+    .supermarket-invoice-meta .input-group > .select2-container { flex: 1 1 auto; width: 1% !important; }
+    .supermarket-invoice-meta .select2-container .select2-selection--single { height: 31px; border-color: #dee2e6; font-weight: 700; }
+    .supermarket-invoice-meta .select2-container .select2-selection__rendered { line-height: 29px; }
+    .supermarket-invoice-meta .select2-container .select2-selection__arrow { height: 29px; }
+    .select2-container--open .select2-dropdown { z-index: 1060; }
+</style>
+<script src="plugins/select2/js/select2.full.min.js"></script>
+<script src="plugins/select2/js/i18n/ar.js"></script>
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
