@@ -402,8 +402,8 @@ window.calculateItemProfit = function(data, unit, $row) {
     }
 
     var sign = unitProfit > 0 ? '+' : '';
-    var unitColor = unitProfit > 0 ? '#16a34a' : (unitProfit < 0 ? '#dc2626' : '#64748b');
-    var totalColor = totalProfit > 0 ? '#16a34a' : (totalProfit < 0 ? '#dc2626' : '#64748b');
+    var unitColor = unitProfit > 0 ? 'var(--profit-pos,#16a34a)' : (unitProfit < 0 ? 'var(--profit-neg,#dc2626)' : 'var(--profit-zero,#64748b)');
+    var totalColor = totalProfit > 0 ? 'var(--profit-pos,#16a34a)' : (totalProfit < 0 ? 'var(--profit-neg,#dc2626)' : 'var(--profit-zero,#64748b)');
 
     var unitHtml = '<span style="color:' + unitColor + '; font-weight:700;">' + 
                    sign + window.formatInvoiceMoney(unitProfit) + 
@@ -511,7 +511,7 @@ window.updateInvoiceTotalProfit = function() {
     var net = parseFloat($('#headnet').val()) || 0;
 
     var sign = totalInvoiceProfit > 0 ? '+' : '';
-    var color = totalInvoiceProfit > 0 ? '#16a34a' : (totalInvoiceProfit < 0 ? '#dc2626' : '#64748b');
+    var color = totalInvoiceProfit > 0 ? 'var(--profit-pos,#16a34a)' : (totalInvoiceProfit < 0 ? 'var(--profit-neg,#dc2626)' : 'var(--profit-zero,#64748b)');
     var marginPct = (net > 0) ? ((totalInvoiceProfit / net) * 100) : 0;
     var pctHtml = (net > 0) 
         ? ' <small style="font-size:0.8em; color:' + color + ';">(' + (marginPct >= 0 ? '+' : '') + marginPct.toFixed(1) + '%)</small>'
@@ -915,7 +915,7 @@ $(document).ready(function() {
                     } else {
                         var noResMsg = 'لا توجد نتائج';
                         if (window.INVOICE_AUTO_NEW_ITEM) {
-                            noResMsg += '<br><small style="color:#4B5694;">Enter = اقتراح إنشاء صنف جديد</small>';
+                            noResMsg += '<br><small style="color:var(--accent-color,#4B5694);">Enter = اقتراح إنشاء صنف جديد</small>';
                         }
                         searchResults.innerHTML = '<div style="padding:10px; text-align:center; color:#999;">' + noResMsg + '</div>';
                         searchResults.dataset.emptyQuery = query;

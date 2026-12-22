@@ -23,9 +23,14 @@ $(document).ready(function() {
         } else if (e.key === 'F1') {
             e.preventDefault();
             $('#barcodeInput').focus().select();
-        } else if (e.altKey && e.key === 's') {
+        } else if (e.key === 'F2' || (e.altKey && e.key === 's')) {
+            // بحث الأصناف بالاسم
             e.preventDefault();
-            $('#searchInput').focus();
+            $('#searchInput').focus().select();
+        } else if (e.key === 'F3') {
+            // بحث وحدات الكاشير
+            e.preventDefault();
+            $('#cashierTouchSearch').focus().select();
         }
     });
 
@@ -139,7 +144,7 @@ $(document).ready(function() {
     const MONEY_EPS = 0.009;
 
     function isReturnMode() { return $('#posReturnFlag').val() === '1'; }
-    function currentPayMode() { return $('input[name="pay_mode"]:checked').val() || 'cash'; }
+    function currentPayMode() { return $('#payModeSelect').val() || 'cash'; }
     function getNet() { return parseFloat($('#net_val').val()) || 0; }
     function selectedClient() {
         const $opt = $('#posClientSelect option:selected');
@@ -150,10 +155,45 @@ $(document).ready(function() {
         };
     }
 
-    // المدفوع الافتراضي: نقدي = الصافي كله، آجل = صفر (والكاشير يقدر يعدّل لسداد جزئي)
+    // أنواع الدفع: cash نقدي | bank بنك | mixed مختلط (كاش + بنك) | credit آجل
+    function usesCash(mode) { return mode === 'cash' || mode === 'mixed' || mode === 'credit'; }
+    function usesBank(mode) { return mode === 'bank' || mode === 'mixed'; }
+    function readAmount(sel) { return Math.max(parseFloat($(sel).val()) || 0, 0); }
+    function getPaidCash() { return usesCash(currentPayMode()) ? readAmount('#modal_paid_cash') : 0; }
+    function getPaidBank() { return usesBank(currentPayMode()) ? readAmount('#modal_paid_bank') : 0; }
+    function getPaidTotal() { return getPaidCash() + getPaidBank(); }
+
+    // المدفوع الافتراضي: نقدي = الصافي كله، بنك = الصافي كله بالبنك، مختلط = كاش بالكامل (ويتوزّع عند التعديل)، آجل = صفر
     function setPaidDefault() {
-        const paid = currentPayMode() === 'credit' ? 0 : getNet();
-        $('#modal_paid_cash').val(paid.toFixed(2));
+        const mode = currentPayMode();
+        const net = getNet();
+        $('#modal_paid_cash').val((mode === 'credit' || mode === 'bank' ? 0 : net).toFixed(2));
+        $('#modal_paid_bank').val((mode === 'bank' ? net : 0).toFixed(2));
+    }
+
+    // المختلط: تعديل أحد المبلغين يكمّل التاني تلقائياً لحد الصافي
+    function balanceMixed(changed) {
+        if (currentPayMode() !== 'mixed') return;
+        const net = getNet();
+        if (changed === 'cash') {
+            $('#modal_paid_bank').val(Math.max(net - readAmount('#modal_paid_cash'), 0).toFixed(2));
+        } else {
+            $('#modal_paid_cash').val(Math.max(net - readAmount('#modal_paid_bank'), 0).toFixed(2));
+        }
+    }
+
+    // قائمة الصناديق في شاشة الدفع من نفس قائمة الصندوق في الفاتورة (فيها قيود الافتراضيات)
+    function syncFundOptions() {
+        const $src = $('select[name="fund_id"]');
+        $('#payment_fund_id').html($src.html()).val($src.val());
+    }
+    $(document).on('change', '#payment_fund_id', function() {
+        $('select[name="fund_id"]').val($(this).val());
+    });
+
+    function focusPaidField() {
+        const mode = currentPayMode();
+        $(usesCash(mode) ? '#modal_paid_cash' : '#modal_paid_bank').focus().select();
     }
 
     function fmtBalance(b) {
@@ -181,7 +221,7 @@ $(document).ready(function() {
         let after = null;
         if (b !== null) {
             const net = getNet();
-            const paid = Math.min(Math.max(parseFloat($('#modal_paid_cash').val()) || 0, 0), net);
+            const paid = Math.min(getPaidTotal(), net);
             const unpaid = net - paid;
             after = isReturnMode() ? b - unpaid : b + unpaid;
         }
@@ -210,7 +250,7 @@ $(document).ready(function() {
     function refreshChange() {
         const ret = isReturnMode();
         const mode = currentPayMode();
-        const paid = parseFloat($('#modal_paid_cash').val()) || 0;
+        const paid = getPaidTotal();
         const net = getNet();
         let value;
         if (mode === 'credit') {
@@ -221,15 +261,14 @@ $(document).ready(function() {
         $('#modal_change').text(value.toFixed(2) + '  ');
         paintBalance();
         // مردود نقدي: مفيش "باقي" يتصرف
-        $('#modal_change').closest('.col-12').toggleClass('d-none', ret && mode === 'cash');
+        $('#modal_change').closest('.col-12').toggleClass('d-none', ret && mode !== 'credit');
     }
 
     function applyPayModeUI() {
         const ret = isReturnMode();
         const client = selectedClient();
         const canCredit = ret ? !!POS_PERMS['return'] : !!POS_PERMS.credit;
-        const $credit = $('#payModeCredit');
-        const $creditLabel = $('#payModeCreditLabel');
+        const $credit = $('#payModeSelect option[value="credit"]');
         const $warn = $('#payModeWarn');
         let warn = '';
 
@@ -237,27 +276,37 @@ $(document).ready(function() {
 
         if ($credit.length) {
             const creditBlocked = !canCredit || client.cashOnly;
-            $credit.prop('disabled', creditBlocked);
-            $creditLabel.toggleClass('disabled', creditBlocked).toggleClass('d-none', !canCredit);
+            $credit.prop('disabled', creditBlocked).prop('hidden', !canCredit);
             if (canCredit && client.cashOnly) {
                 warn = 'العميل ده تعامل نقدي فقط — الآجل غير متاح';
             }
-            if (creditBlocked && $credit.is(':checked')) {
-                $('#payModeCash').prop('checked', true);
+            if (creditBlocked && currentPayMode() === 'credit') {
+                $('#payModeSelect').val('cash');
             }
         }
         $warn.text(warn).toggleClass('d-none', warn === '');
 
         const mode = currentPayMode();
         $('#modal_net_title').text(ret ? 'المبلغ المرتجع للعميل' : 'المبلغ المطلوب للدفع');
-        $('#payModeCashLabel').html('<i class="fas fa-money-bill-wave me-1"></i> ' + (ret ? 'رد نقدي' : 'نقدي'));
-        $creditLabel.html('<i class="fas fa-book me-1"></i> ' + (ret ? 'على حساب العميل' : 'آجل (على حساب العميل)'));
+        $('#payModeSelect option[value="cash"]').text(ret ? 'رد نقدي' : 'نقدي');
+        $('#payModeSelect option[value="bank"]').text(ret ? 'رد بنك' : 'بنك');
+        $('#payModeSelect option[value="mixed"]').text('مختلط (كاش + بنك)');
+        $credit.text(ret ? 'على حساب العميل' : 'آجل (على حساب العميل)');
+
+        // إظهار حقول الكاش (الصندوق + المبلغ) و/أو البنك (الحساب + المبلغ) حسب نوع الدفع
+        $('#payCashBlock').toggleClass('d-none', !usesCash(mode));
+        $('#payBankBlock').toggleClass('d-none', !usesBank(mode)).toggleClass('mt-3', usesCash(mode));
 
         if (mode === 'credit') {
             $('#modal_paid_title').text(ret ? 'المردود نقداً الآن (اختياري)' : 'المدفوع الآن (اختياري)');
             $('#modal_change_title').text(ret ? 'يُخصم من حساب العميل' : 'المتبقي آجل على العميل');
         } else {
-            $('#modal_paid_title').text(ret ? 'المبلغ المردود نقداً' : 'المبلغ المدفوع (نقدياً)');
+            const titles = {
+                cash: ret ? 'المبلغ المردود نقداً' : 'المبلغ المدفوع (نقدياً)',
+                bank: ret ? 'المبلغ المردود بالبنك' : 'المبلغ المدفوع (بنك / شبكة)',
+                mixed: ret ? 'المردود (كاش + بنك)' : 'المبلغ المدفوع (كاش + بنك)'
+            };
+            $('#modal_paid_title').text(titles[mode] || titles.cash);
             $('#modal_change_title').text('الباقي للعميل (الصرف)');
         }
         refreshChange();
@@ -266,24 +315,26 @@ $(document).ready(function() {
     $('#paymentModal').on('shown.bs.modal', function() {
         let net = getNet();
         $('#modal_net_large').text(net.toFixed(2) + '  ');
-        $('#payModeCash').prop('checked', true);
+        $('#payModeSelect').val('cash');
+        syncFundOptions();
         setPaidDefault();
         applyPayModeUI();
         if (window.openedByPlus) {
             $('#btn_save_print').focus();
             window.openedByPlus = false;
         } else {
-            $('#modal_paid_cash').focus().select();
+            focusPaidField();
         }
     });
 
-    $(document).on('change', 'input[name="pay_mode"]', function() {
+    $(document).on('change', '#payModeSelect', function() {
         setPaidDefault();
         applyPayModeUI();
-        $('#modal_paid_cash').focus().select();
+        focusPaidField();
     });
 
-    $('#modal_paid_cash').on('input', refreshChange);
+    $('#modal_paid_cash').on('input', function() { balanceMixed('cash'); refreshChange(); });
+    $('#modal_paid_bank').on('input', function() { balanceMixed('bank'); refreshChange(); });
 
     // خصم الفاتورة من شاشة الدفع: الصافي والمدفوع الافتراضي بيتحدّثوا فوراً
     function refreshModalAmounts() {
@@ -408,7 +459,7 @@ $(document).ready(function() {
     });
 
     // Submit on Enter in Payment Modal
-    $('#modal_paid_cash').on('keypress', function(e) {
+    $('#modal_paid_cash, #modal_paid_bank').on('keypress', function(e) {
         if (e.which === 13) {
             e.preventDefault();
             submitSupermarketPOS('save');
@@ -830,6 +881,46 @@ $(document).ready(function() {
         });
     }
 
+    // ==========================================
+    // آخر 25 فاتورة (مودال)
+    // ==========================================
+    function loadLastInvoices() {
+        const $body = $('#lastInvoicesBody');
+        $body.html('<tr><td colspan="7" class="text-muted py-4">جاري التحميل...</td></tr>');
+        $.getJSON('ajax/pos_last_invoices.php', { limit: 25 }).done(function(res) {
+            $body.empty();
+            const list = (res && res.success && res.invoices) ? res.invoices : [];
+            if (!list.length) {
+                $body.html('<tr><td colspan="7" class="text-muted py-4">لا توجد فواتير</td></tr>');
+                return;
+            }
+            list.forEach(function(inv) {
+                const $tr = $('<tr>');
+                $tr.append($('<td>').addClass('fw-bold').text(inv.number));
+                $tr.append($('<td>').text(inv.date + (inv.time ? ' ' + inv.time : '')));
+                $tr.append($('<td>').text(inv.client || '—'));
+                $tr.append($('<td>').addClass('fw-bold').text(Number(inv.net).toFixed(2)));
+                $tr.append($('<td>').text(Number(inv.paid).toFixed(2)));
+                $tr.append($('<td>').addClass(inv.remaining > 0.004 ? 'text-danger fw-bold' : 'text-muted').text(Number(inv.remaining).toFixed(2)));
+                const $actions = $('<td>').addClass('text-nowrap');
+                if (inv.print_url) {
+                    $actions.append($('<a>').addClass('btn btn-sm btn-outline-primary me-1').attr({ href: inv.print_url, target: '_blank', rel: 'noopener', title: 'طباعة' })
+                        .html('<i class="fas fa-print"></i>'));
+                }
+                if (inv.edit_url) {
+                    $actions.append($('<a>').addClass('btn btn-sm btn-outline-warning').attr({ href: inv.edit_url, title: 'فتح للتعديل' })
+                        .html('<i class="fas fa-edit"></i>'));
+                }
+                $tr.append($actions);
+                $body.append($tr);
+            });
+        }).fail(function() {
+            $body.html('<tr><td colspan="7" class="text-danger py-4">تعذر تحميل الفواتير</td></tr>');
+        });
+    }
+    $('#lastInvoicesModal').on('show.bs.modal', loadLastInvoices);
+    $('#btnReloadLastInvoices').on('click', loadLastInvoices);
+
     // Submit Logic overrides
     window.submitSupermarketPOS = function(action) {
         if ($('.item-card-order').length === 0) {
@@ -842,8 +933,10 @@ $(document).ready(function() {
         const ret = isReturnMode();
         const mode = currentPayMode();
         const client = selectedClient();
-        let paidCash = parseFloat($('#modal_paid_cash').val()) || 0;
-        let net = getNet();
+        const paidCash = getPaidCash();
+        const paidBank = getPaidBank();
+        const paidTotal = paidCash + paidBank;
+        const net = getNet();
 
         const warnPay = function(msg) {
             Swal.fire('تنبيه', msg, 'warning');
@@ -853,22 +946,30 @@ $(document).ready(function() {
         if (!client.id) {
             return warnPay('اختر العميل أولاً');
         }
-        if (paidCash < 0) {
-            return warnPay('المبلغ المدفوع لا يمكن أن يكون سالباً');
+        if (usesBank(mode)) {
+            if (!$('#payment_bank_id').val()) {
+                return warnPay('اختر حساب البنك');
+            }
+            if (paidBank <= MONEY_EPS && mode === 'bank') {
+                return warnPay('اكتب المبلغ المدفوع بالبنك');
+            }
+            if (paidBank > net + MONEY_EPS) {
+                return warnPay('مبلغ البنك أكبر من إجمالي الفاتورة — الباقي بيترد كاش بس');
+            }
         }
 
         if (ret) {
-            if (paidCash > net + MONEY_EPS) {
-                return warnPay('الرد النقدي أكبر من قيمة المردود');
+            if (paidTotal > net + MONEY_EPS) {
+                return warnPay('المبلغ المردود أكبر من قيمة المردود');
             }
             if (mode === 'credit') {
                 if (client.cashOnly) {
-                    return warnPay('العميل ده تعامل نقدي فقط — لازم رد نقدي كامل');
+                    return warnPay('العميل ده تعامل نقدي فقط — لازم رد كامل');
                 }
-            } else if (paidCash < net - MONEY_EPS) {
-                return warnPay('الرد النقدي لازم يساوي قيمة المردود، أو اختر "على حساب العميل"');
+            } else if (paidTotal < net - MONEY_EPS) {
+                return warnPay('المبلغ المردود لازم يساوي قيمة المردود، أو اختر "على حساب العميل"');
             }
-        } else if (paidCash < net - MONEY_EPS) {
+        } else if (paidTotal < net - MONEY_EPS) {
             if (mode !== 'credit') {
                 return warnPay('المبلغ المدفوع أقل من الإجمالي. اختر "آجل" لو عايز تبيع بالآجل');
             }
@@ -877,13 +978,9 @@ $(document).ready(function() {
             }
         }
 
-        // مردود: الرد النقدي ميزيدش عن قيمة المردود
-        if (ret && paidCash > net) {
-            paidCash = net;
-        }
-
-        // الصندوق: اللي اختاره الكاشير في الفاتورة، وإلا أول صندوق
-        let fundId = $('select[name="fund_id"]').val() || $('#payment_fund_id').val();
+        // الصندوق: اللي اختاره الكاشير (شاشة الدفع أو الفاتورة)، والبنك لو فيه دفع بنكي
+        const fundId = $('#payment_fund_id').val() || $('select[name="fund_id"]').val();
+        const bankId = usesBank(mode) ? ($('#payment_bank_id').val() || '') : '';
 
         // Setup hidden fields for the backend `doadd_invoice.php`
         $(form).find('input.pos-pay-field').remove();
@@ -891,10 +988,11 @@ $(document).ready(function() {
             $('<input>').addClass('pos-pay-field').attr({type: 'hidden', name: name, value: value}).appendTo(form);
         };
         addField('paid_cash', paidCash);
-        addField('paid', paidCash); // compatibility
+        addField('paid_bank', paidBank);
+        addField('paid', paidTotal); // compatibility
         addField('payment_fund_id', fundId);
+        addField('payment_bank_id', bankId);
         addField('submit', action);
-
         // form.submit();
         HTMLFormElement.prototype.submit.call(form);
     }

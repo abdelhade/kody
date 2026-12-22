@@ -13,6 +13,7 @@
 <!-- JavaScript Files (all local — no CDN) -->
 <script src="assets/js/theme-toggle.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/theme-toggle.js') ?>"></script>
 <script src="assets/libs/jquery/jquery-3.6.0.min.js"></script>
+<script src="assets/js/kody-select-focus.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/kody-select-focus.js') ?>"></script>
 <script src="assets/libs/bootstrap.bundle.min.js"></script>
 <script src="assets/libs/sweetalert2/sweetalert2.min.js"></script>
 <script src="plugins/jquery-ui/jquery-ui.min.js"></script>

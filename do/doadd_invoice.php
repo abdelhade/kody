@@ -343,6 +343,33 @@ if ($cashPartyError) {
     invoice_fail($cashPartyError);
 }
 
+// الدفع بالبنك: لازم حساب بنك صالح (كود 124 أو من أبنائه)، والمبالغ ماتبقاش سالبة
+if (!$isBarcodePrintDoc) {
+    if ($paid_cash < -0.0001 || $paid_bank < -0.0001) {
+        invoice_fail('المبلغ المدفوع لا يمكن أن يكون سالباً');
+    }
+    if ($paid_bank > 0.0001) {
+        $bankOk = false;
+        if ($payment_bank_id > 0) {
+            $stmtBank = $conn->prepare(
+                "SELECT a.id FROM acc_head a
+                 LEFT JOIN acc_head p ON p.id = a.parent_id
+                 WHERE a.id = ? AND a.isdeleted = 0 AND a.is_basic = 0
+                   AND (a.code LIKE '124%' OR p.code = '124') LIMIT 1"
+            );
+            if ($stmtBank) {
+                $stmtBank->bind_param('i', $payment_bank_id);
+                $stmtBank->execute();
+                $bankOk = (bool) $stmtBank->get_result()->fetch_assoc();
+                $stmtBank->close();
+            }
+        }
+        if (!$bankOk) {
+            invoice_fail('اختر حساب البنك للدفع بالبنك');
+        }
+    }
+}
+
 // خصم الصنف / خصم الفاتورة في الكاشير: سلامة القيم + صلاحية pos.discount
 if (!$isBarcodePrintDoc && ($pro_tybe === InvoiceProcessor::INVOICE_TYPES['POS'] || $isPosReturn)) {
     $lineDiscSum = 0.0;

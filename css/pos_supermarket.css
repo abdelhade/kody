@@ -191,22 +191,28 @@ body.supermarket-theme #posForm .row,
 }
 
 .cashier-touch-search {
-    max-width: 140px;
-    flex: 1 1 auto;
+    max-width: none;
+    flex: 1 1 100%;
+}
+
+.supermarket-cashier-card .card-header {
+    flex-wrap: wrap;
 }
 
 .cashier-touch-search .input-group-text {
-    font-size: 0.7rem;
+    font-size: 1.05rem;
+    padding: 0 0.7rem;
     background: rgba(255, 255, 255, 0.9);
     border: none;
     color: #0d6efd;
 }
 
 .cashier-touch-search .form-control {
-    font-size: 0.75rem;
-    padding-top: 0.1rem;
-    padding-bottom: 0.1rem;
-    min-height: 1.45rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    min-height: 2.4rem;
     border: none;
 }
 
@@ -315,3 +321,11 @@ body.supermarket-theme #posForm .row,
     margin: 0 !important;
 }
 
+
+/* مودال آخر 25 فاتورة: صفوف المردود بلون يناسب الوضعين */
+#lastInvoicesTable tr.is-return > td {
+    background-color: rgba(220, 53, 69, 0.14) !important;
+}
+#lastInvoicesTable .btn-sm {
+    min-width: 2rem;
+}

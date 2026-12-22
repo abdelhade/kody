@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Kody Unified Interactive UI Handler (kody-ui.js)
  * Provides SweetAlert2 confirmations, toasts, and standardized interactive behaviors.
  */
@@ -151,4 +151,43 @@ window.KodyUI = (function ($) {
     toast: toast,
     confirm: confirmAction
   };
+})(window.jQuery || window.$);
+
+/**
+ * أوتوفوكس عام:
+ *  - فتح أي Select2: المؤشر يروح على خانة البحث.
+ *  - فتح أي مودال: المؤشر يروح على أول حقل إدخال ظاهر (إلا لو عليه data-no-autofocus).
+ */
+(function ($) {
+  'use strict';
+  if (!$) return;
+
+  $(document).on('select2:open', function () {
+    window.setTimeout(function () {
+      var fields = document.querySelectorAll('.select2-container--open .select2-search__field');
+      var field = fields.length ? fields[fields.length - 1] : null;
+      if (field) field.focus();
+    }, 0);
+  });
+
+  $(document).on('shown.bs.modal', '.modal', function () {
+    var $modal = $(this);
+    if ($modal.is('[data-no-autofocus]')) return;
+    var active = document.activeElement;
+    if (active && $.contains(this, active) && $(active).is('input,select,textarea')) return;
+    var $target = $modal.find('input,select,textarea').filter(function () {
+      var $el = $(this);
+      var type = ($el.attr('type') || '').toLowerCase();
+      if (['hidden', 'checkbox', 'radio', 'file', 'button', 'submit', 'range', 'color'].indexOf(type) !== -1) return false;
+      if ($el.is(':disabled,[readonly],[data-no-autofocus]')) return false;
+      if ($el.hasClass('select2-hidden-accessible')) return false;
+      return $el.is(':visible');
+    }).first();
+    if ($target.length) {
+      $target.trigger('focus');
+      if ($target.is('input[type=text],input[type=search],input[type=number],input:not([type])')) {
+        try { $target[0].select(); } catch (e) {}
+      }
+    }
+  });
 })(window.jQuery || window.$);

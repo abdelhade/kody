@@ -49,7 +49,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                             <div class="input-group input-group-lg">
                                 <span class="input-group-text bg-light"><i class="fas fa-search"></i></span>
                                 <input type="text" class="form-control scnd" id="searchInput"
-                                    placeholder="بحث باسم الصنف (Alt+S)" autocomplete="off">
+                                    placeholder="بحث باسم الصنف (F2)" autocomplete="off">
                             </div>
                         </div>
                         <div style="width: 150px;">
@@ -59,6 +59,13 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                             InvoiceProcessor::echoPriceListSelect($conn, $posListId, 'form-select form-select-sm');
                             ?>
                         </div>
+                        <?php if (Can::canVisit('ajax/pos_last_invoices.php')) { ?>
+                        <div class="d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-secondary fw-bold text-nowrap" id="btnLastInvoices" data-bs-toggle="modal" data-bs-target="#lastInvoicesModal" title="آخر 25 فاتورة">
+                                <i class="fas fa-history me-1"></i> آخر 25
+                            </button>
+                        </div>
+                        <?php } ?>
                         <?php if ($canPosReturn) { ?>
                         <div class="d-flex align-items-end">
                             <button type="button" class="btn btn-outline-danger fw-bold" id="btnReturnMode" title="تحويل الفاتورة إلى مردود كاشير">
@@ -310,7 +317,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         <div class="cashier-touch-search input-group input-group-sm">
                             <span class="input-group-text py-0 px-1"><i class="fas fa-search"></i></span>
                             <input type="search" class="form-control form-control-sm" id="cashierTouchSearch"
-                                   placeholder="بحث..." autocomplete="off">
+                                   placeholder="بحث (F3)" autocomplete="off">
                         </div>
                     </div>
                     <div class="card-body p-2 d-flex flex-column flex-grow-1 position-relative supermarket-cashier-body">
@@ -448,14 +455,35 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                     <span class="fw-bold text-dark">المتبقي بعد الفاتورة:</span>
                                     <span class="fw-bolder text-muted" id="modal_client_balance_after">—</span>
                                 </div>
-                                <div class="btn-group w-100" role="group" aria-label="نوع الدفع">
-                                    <input type="radio" class="btn-check" name="pay_mode" id="payModeCash" value="cash" autocomplete="off" checked>
-                                    <label class="btn btn-outline-success fw-bold" for="payModeCash" id="payModeCashLabel"><i class="fas fa-money-bill-wave me-1"></i> نقدي</label>
+                                <?php
+                                // حسابات البنوك (كود 124 وأبناؤه) لاختيار البنك في الدفع
+                                $posBanks = [];
+                                $banksParentId = 0;
+                                $banksParentRes = $conn->query("SELECT id FROM acc_head WHERE code = '124' AND isdeleted = 0 LIMIT 1");
+                                if ($banksParentRes && ($banksParentRow = $banksParentRes->fetch_assoc())) {
+                                    $banksParentId = (int) $banksParentRow['id'];
+                                }
+                                $bankSql = "SELECT id, aname, code FROM acc_head WHERE is_basic = 0 AND isdeleted = 0 AND (code LIKE '124%'";
+                                if ($banksParentId > 0) {
+                                    $bankSql .= " OR parent_id = " . $banksParentId;
+                                }
+                                $bankSql .= ") ORDER BY aname";
+                                $banksRes = $conn->query($bankSql);
+                                while ($banksRes && ($bankRow = $banksRes->fetch_assoc())) {
+                                    if ((string) $bankRow['code'] === '124') continue;
+                                    $posBanks[] = $bankRow;
+                                }
+                                $hasPosBanks = !empty($posBanks);
+                                ?>
+                                <label class="small fw-bold text-muted mb-1" for="payModeSelect">طريقة الدفع</label>
+                                <select class="form-select form-select-lg fw-bold" id="payModeSelect" name="pay_mode" aria-label="نوع الدفع">
+                                    <option value="cash" selected>نقدي</option>
+                                    <option value="bank" <?= $hasPosBanks ? '' : 'disabled' ?>>بنك</option>
+                                    <option value="mixed" <?= $hasPosBanks ? '' : 'disabled' ?>>مختلط (كاش + بنك)</option>
                                     <?php if ($canPosCredit || $canPosReturn) { ?>
-                                    <input type="radio" class="btn-check" name="pay_mode" id="payModeCredit" value="credit" autocomplete="off">
-                                    <label class="btn btn-outline-warning fw-bold" for="payModeCredit" id="payModeCreditLabel"><i class="fas fa-book me-1"></i> آجل (على حساب العميل)</label>
+                                    <option value="credit">آجل (على حساب العميل)</option>
                                     <?php } ?>
-                                </div>
+                                </select>
                                 <small class="text-danger d-block mt-2 d-none" id="payModeWarn"></small>
                             </div>
                         </div>
@@ -466,11 +494,31 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         <div class="card border-0 shadow-sm">
                             <div class="card-body p-4">
                                 <h5 class="fw-bold text-dark mb-3" id="modal_paid_title">المبلغ المدفوع (نقدياً)</h5>
-                                <div class="input-group input-group-lg">
-                                    <span class="input-group-text bg-primary text-white"><i class="fas fa-money-bill-wave"></i></span>
-                                    <input class="form-control text-center fw-bolder fs-2" type="number" 
-                                           id="modal_paid_cash" placeholder="0.00" step="0.01" min="0" style="color: #0d6efd;">
-                                    <span class="input-group-text fw-bold"> </span>
+                                <div id="payCashBlock">
+                                    <div class="mb-2" id="payFundWrap">
+                                        <label class="small fw-bold text-muted mb-1" for="payment_fund_id"><i class="fas fa-wallet me-1"></i> الصندوق</label>
+                                        <select id="payment_fund_id" class="form-select fw-bold"></select>
+                                    </div>
+                                    <div class="input-group input-group-lg">
+                                        <span class="input-group-text bg-primary text-white"><i class="fas fa-money-bill-wave"></i></span>
+                                        <input class="form-control text-center fw-bolder fs-2" type="number"
+                                               id="modal_paid_cash" placeholder="0.00" step="0.01" min="0" style="color: #0d6efd;">
+                                        <span class="input-group-text fw-bold"> </span>
+                                    </div>
+                                </div>
+                                <div id="payBankBlock" class="d-none mt-3">
+                                    <label class="small fw-bold text-muted mb-1" for="payment_bank_id"><i class="fas fa-university me-1"></i> البنك / الشبكة</label>
+                                    <select id="payment_bank_id" class="form-select fw-bold mb-2">
+                                        <?php foreach ($posBanks as $bi => $bankRow) { ?>
+                                        <option value="<?= (int) $bankRow['id'] ?>" <?= $bi === 0 ? 'selected' : '' ?>><?= htmlspecialchars($bankRow['aname']) ?></option>
+                                        <?php } ?>
+                                    </select>
+                                    <div class="input-group input-group-lg">
+                                        <span class="input-group-text bg-info text-white"><i class="fas fa-credit-card"></i></span>
+                                        <input class="form-control text-center fw-bolder fs-2" type="number"
+                                               id="modal_paid_bank" placeholder="0.00" step="0.01" min="0" value="0" style="color: #0dcaf0;">
+                                        <span class="input-group-text fw-bold"> </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -486,19 +534,6 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         </div>
                     </div>
                     
-                    <!-- حقول مخفية للدفع (الصندوق والبنك) -->
-                    <div class="d-none">
-                        <select id="payment_fund_id">
-                            <?php
-                            $resfund = $conn->query("SELECT * FROM `acc_head` WHERE is_fund = 1 AND is_basic = 0 AND isdeleted = 0 LIMIT 1");
-                            if($rowfund = $resfund->fetch_assoc()) { 
-                                echo "<option value='{$rowfund['id']}' selected></option>";
-                            }
-                            ?>
-                        </select>
-                        <input type="number" id="modal_paid_bank" value="0">
-                        <select id="payment_bank_id"><option value="" selected></option></select>
-                    </div>
                 </div>
             </div>
             <div class="modal-footer bg-white border-top p-3 d-flex justify-content-between">
@@ -523,6 +558,41 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
     <button type="button" class="qty-frac" data-qty="0.5">1/2</button>
     <button type="button" class="qty-frac" data-qty="0.333">1/3</button>
 </div>
+
+<?php if (Can::canVisit('ajax/pos_last_invoices.php')) { ?>
+<!-- Modal آخر 25 فاتورة -->
+<div class="modal fade" id="lastInvoicesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-history me-2"></i>آخر 25 فاتورة</h5>
+                <button type="button" class="btn btn-sm btn-outline-light ms-auto me-2" id="btnReloadLastInvoices" title="تحديث"><i class="fas fa-sync-alt"></i></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover table-bordered align-middle text-center mb-0" id="lastInvoicesTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>#</th>
+                                <th>التاريخ</th>
+                                <th>العميل</th>
+                                <th>الصافي</th>
+                                <th>المدفوع</th>
+                                <th>المتبقي</th>
+                                <th>إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lastInvoicesBody">
+                            <tr><td colspan="7" class="text-muted py-4">جاري التحميل...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php } ?>
 
 <?php if ($canAddPosClient) { ?>
 <!-- Modal عميل جديد -->

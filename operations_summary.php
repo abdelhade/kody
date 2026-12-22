@@ -175,8 +175,9 @@ if ($strtdate && $enddate) {
 switch ($q) {
     case "purchase":
     case "sale_legacy": // للتوافقية
-        $report_name = "مشتريات";
-        $where_clause = "ot.pro_tybe = 4 AND ot.isdeleted != 1 $dateFilter $searchFilter $extraFilter";
+        $report_name = "مشتريات ومردودات المشتريات";
+        // 4 مشتريات، 10 مردود مشتريات (من غير مرتجع المبيعات اللي بيتسجل برضه بنوع 10)
+        $where_clause = "(ot.pro_tybe = 4 OR (ot.pro_tybe = 10 AND IFNULL(ot.info, '') NOT LIKE '%مردود مبيعات%')) AND ot.isdeleted != 1 $dateFilter $searchFilter $extraFilter";
         $resop = $conn->query("SELECT $select_fields $join_clause WHERE $where_clause ORDER BY $order_by LIMIT $limit OFFSET $offset");
         break;
     case "sale":
@@ -242,7 +243,18 @@ if (!class_exists('InvoiceProcessor')) {
 }
 $receiptType = InvoiceProcessor::ACCOUNTING_TYPES['RECEIPT'];
 $paymentType = InvoiceProcessor::ACCOUNTING_TYPES['PAYMENT'];
-if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !empty($where_clause)) {
+// تقرير المشتريات: المشتريات تتسدد بسند دفع، ومردود المشتريات بيتسدد بسند قبض (عكس المبيعات)
+$is_purchase_report = ($q === 'purchase' || $q === 'sale_legacy');
+$saleVoucherType = $receiptType;
+$returnVoucherType = $paymentType;
+if ($is_purchase_report) {
+    $is_sale_sql = "(ot.pro_tybe = 4)";
+    $is_return_sql = "(ot.pro_tybe = 10)";
+    $is_sales_return_sql = "(ot.pro_tybe = 10)"; // هنا = مردود مشتريات (بيتخصم مدفوعه من المدفوع)
+    $saleVoucherType = $paymentType;
+    $returnVoucherType = $receiptType;
+}
+if (!$is_sales_order_report && !empty($where_clause)) {
     // التكلفة = كمية × cost_price من بنود الفواتير المفلترة (مبيعات − مردود مبيعات)
     $sale_cost_sql = "COALESCE((
             SELECT SUM(fd.qty_out * fd.cost_price) FROM fat_details fd
@@ -266,7 +278,7 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
                 GREATEST(COALESCE((
                     SELECT SUM(v.pro_value) FROM ot_head v
                     WHERE v.op2 = ot.id AND v.id <> ot.id
-                      AND v.pro_tybe = $receiptType AND v.isdeleted != 1
+                      AND v.pro_tybe = $saleVoucherType AND v.isdeleted != 1
                 ), 0), 0),
                 GREATEST(COALESCE(ot.fat_net, 0), 0)
             )
@@ -276,7 +288,7 @@ if (!$is_sales_order_report && $q !== 'purchase' && $q !== 'sale_legacy' && !emp
                 GREATEST(COALESCE((
                     SELECT SUM(v.pro_value) FROM ot_head v
                     WHERE v.op2 = ot.id AND v.id <> ot.id
-                      AND v.pro_tybe = $paymentType AND v.isdeleted != 1
+                      AND v.pro_tybe = $returnVoucherType AND v.isdeleted != 1
                 ), 0), 0),
                 GREATEST(COALESCE(ot.fat_net, 0), 0)
             )
@@ -567,6 +579,8 @@ if ($opsView['compact']) {
                                         InvoiceProcessor::INVOICE_TYPES['POS'],
                                     ], true);
                                     $is_sales_order = in_array((int) $tybe, [13, 14, 18, 19], true);
+                                    $is_purchase = (int) $tybe === InvoiceProcessor::INVOICE_TYPES['PURCHASE'];
+                                    $is_purchase_return = (int) $tybe === InvoiceProcessor::INVOICE_TYPES['PURCHASE_RETURN'] && !$is_sales_return;
                                     ?>
                                     <?php
                                     $pro_type_display = !empty($rowop['pro_type_name']) ? $rowop['pro_type_name'] : ($conn->query("SELECT pname FROM pro_tybes WHERE id = $tybe")->fetch_assoc()['pname'] ?? '');
@@ -579,18 +593,19 @@ if ($opsView['compact']) {
                                     $invoice_id = intval($rowop['id']);
                                     $paid_amount = 0;
                                     if (!$is_sales_order) {
-                                        $payment_type_filter = $is_sale
+                                        // مبيعات: سند قبض | مردود مبيعات: سند دفع | مشتريات: سند دفع | مردود مشتريات: سند قبض
+                                        $payment_type_filter = ($is_sale || $is_purchase_return)
                                             ? " AND pro_tybe = $receiptType"
-                                            : ($is_sales_return ? " AND pro_tybe = $paymentType" : '');
+                                            : (($is_sales_return || $is_purchase) ? " AND pro_tybe = $paymentType" : '');
                                         $paid_query = $conn->query("SELECT SUM(pro_value) as paid FROM ot_head WHERE op2 = $invoice_id AND isdeleted != 1$payment_type_filter");
                                         $paid_amount = ($paid_query && $row_paid = $paid_query->fetch_assoc()) ? (float)($row_paid['paid'] ?? 0) : 0;
-                                        if ($is_sale || $is_sales_return) {
+                                        if ($is_sale || $is_sales_return || $is_purchase || $is_purchase_return) {
                                             $paid_amount = min(max($paid_amount, 0), max((float) $rowop['fat_net'], 0));
                                         }
                                     }
                                     $payment_sort_val = $is_sales_order ? 0 : ($paid_amount < (float)$rowop['fat_net'] ? 1 : 2);
                                     ?>
-                                    <tr class="<?= $is_return ? 'table-danger' : '' ?>" data-doc-kind="<?= $is_sales_return ? 'sales-return' : ($is_return ? 'return' : ($is_sales_order ? 'order' : 'sale')) ?>">
+                                    <tr class="<?= $is_return ? 'table-danger' : '' ?>" data-doc-kind="<?= $is_sales_return ? 'sales-return' : ($is_purchase_return ? 'purchase-return' : ($is_return ? 'return' : ($is_sales_order ? 'order' : 'sale'))) ?>">
                                         <td data-sort="<?= $x ?>"><?= $x ?></td>
                                         <td data-sort="<?= htmlspecialchars($rowop['pro_date'] ?? '') ?>">
                                             <span class="font-weight-bold text-dark">
@@ -848,7 +863,14 @@ if ($opsView['compact']) {
                                 <strong id="so_fatnet_val" style="font-size:1.15rem;">0.00</strong>
                             </div>
                         </div>
-                        <?php elseif($q !== 'purchase' && $q !== 'sale_legacy'): ?>
+                        <?php else: ?>
+                        <?php
+                        $lbl_total = $is_purchase_report ? 'إجمالي المشتريات' : 'إجمالي المبيعات';
+                        $lbl_returns = $is_purchase_report ? 'إجمالي مردودات المشتريات' : 'إجمالي المردودات';
+                        $lbl_net = $is_purchase_report ? 'الصافي (مشتريات - مردود)' : 'الصافي (مبيعات - مردود)';
+                        $lbl_paid = $is_purchase_report ? 'إجمالي المدفوع (للموردين)' : 'إجمالي المدفوع (المحصل)';
+                        $lbl_remaining = $is_purchase_report ? 'إجمالي الآجل (المتبقي للموردين)' : 'إجمالي الآجل (المتبقي)';
+                        ?>
                         <div class="d-flex flex-wrap mt-3 summary-cards" style="gap: 8px;"
                              id="dailySalesSummary"
                              data-server-summary="1"
@@ -863,27 +885,28 @@ if ($opsView['compact']) {
                              data-cost-after-returns="<?= $summary_cost_after_returns_display ?>"
                              data-profit="<?= number_format($summary_profit, 2, '.', '') ?>">
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#17a2b8; min-width:130px;">
-                                <small class="d-block">إجمالي المبيعات</small>
+                                <small class="d-block"><?= $lbl_total ?></small>
                                 <strong id="total_sales_val" style="font-size:1.15rem;"><?= number_format($summary_sales, 2, '.', '') ?></strong>
                                 <small class="d-block text-muted" style="font-size:.7rem;">بعد الخصم: <span id="fatnet_sales"><?= number_format($summary_sales_net, 2, '.', '') ?></span></small>
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#dc3545; min-width:130px;">
-                                <small class="d-block">إجمالي المردودات</small>
+                                <small class="d-block"><?= $lbl_returns ?></small>
                                 <strong id="total_returns_val" style="font-size:1.15rem;"><?= number_format($summary_returns, 2, '.', '') ?></strong>
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#28a745; min-width:130px;">
-                                <small class="d-block">الصافي (مبيعات - مردود)</small>
+                                <small class="d-block"><?= $lbl_net ?></small>
                                 <strong id="net_sales_val" style="font-size:1.15rem;"><?= number_format($summary_net, 2, '.', '') ?></strong>
                                 <small class="d-block text-muted" style="font-size:.7rem;">بعد الخصم: <span id="net_after_returns"><?= number_format($summary_net_after, 2, '.', '') ?></span></small>
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#007bff; min-width:130px;">
-                                <small class="d-block">إجمالي المدفوع (المحصل)</small>
+                                <small class="d-block"><?= $lbl_paid ?></small>
                                 <strong id="total_paid_val" style="font-size:1.15rem;"><?= number_format($summary_paid, 2, '.', '') ?></strong>
                             </div>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#fd7e14; min-width:130px;">
-                                <small class="d-block">إجمالي الآجل (المتبقي)</small>
+                                <small class="d-block"><?= $lbl_remaining ?></small>
                                 <strong id="total_remaining_val" style="font-size:1.15rem;"><?= number_format($summary_remaining, 2, '.', '') ?></strong>
                             </div>
+                            <?php if (!$is_purchase_report): ?>
                             <div class="flex-fill text-center py-2 px-3 summary-card" style="--c:#dd6b20; min-width:130px;">
                                 <small class="d-block">تكلفة البضاعة بعد المردود</small>
                                 <strong id="total_cost_after_returns_val" style="font-size:1.15rem;"><?= $summary_cost_after_returns_display ?></strong>
@@ -893,6 +916,7 @@ if ($opsView['compact']) {
                                 <small class="d-block">صافي الربح بعد الخصومات</small>
                                 <strong id="total_profit_val" style="font-size:1.15rem;"><?= number_format($summary_profit, 2, '.', '') ?></strong>
                             </div>
+                            <?php endif; ?>
                         </div>
                         <?php endif; ?>
                     </div>
@@ -1231,13 +1255,13 @@ if ($opsView['compact']) {
                 const pd = paidEl ? (parseFloat(paidEl.getAttribute("data-paid") ?? paidEl.getAttribute("data-sort")) || 0) : 0;
                 const rem = paidEl ? (parseFloat(paidEl.getAttribute("data-remaining")) || 0) : 0;
                 
-                const isReturn = kind === "return" || (valEl && valEl.classList.contains("ret-value"));
+                const isReturn = kind === "return" || kind === "purchase-return" || (valEl && valEl.classList.contains("ret-value"));
                 const isSale = kind === "sale" || (valEl && valEl.classList.contains("sale-value") && !isReturn);
 
                 if (isReturn) {
                     returns += val;
                     fatnet_returns += net;
-                    if (kind === "sales-return") paid -= pd;
+                    if (kind === "sales-return" || kind === "purchase-return") paid -= pd;
                 } else if (isSale) {
                     sales += val;
                     fatnet_sales += net;
@@ -1827,11 +1851,11 @@ th.sortable .sort-icon {
     <?php else: ?>
     <div style="margin-top: 30px;">
         <div class="brutal-summary-box">
-            <div style="font-size: 12px;">إجمالي المبيعات</div>
+            <div style="font-size: 12px;"><?= $is_purchase_report ? 'إجمالي المشتريات' : 'إجمالي المبيعات' ?></div>
             <div style="font-size: 24px; font-weight: 900;" id="brutal_sales">0.00</div>
         </div>
         <div class="brutal-summary-box">
-            <div style="font-size: 12px;">إجمالي المردودات</div>
+            <div style="font-size: 12px;"><?= $is_purchase_report ? 'إجمالي مردودات المشتريات' : 'إجمالي المردودات' ?></div>
             <div style="font-size: 24px; font-weight: 900;" id="brutal_returns">0.00</div>
         </div>
         <div class="brutal-summary-box">
@@ -1839,17 +1863,19 @@ th.sortable .sort-icon {
             <div style="font-size: 24px; font-weight: 900;" id="brutal_net">0.00</div>
         </div>
         <div class="brutal-summary-box">
-            <div style="font-size: 12px;">المدفوع (المحصل)</div>
+            <div style="font-size: 12px;"><?= $is_purchase_report ? 'المدفوع (للموردين)' : 'المدفوع (المحصل)' ?></div>
             <div style="font-size: 24px; font-weight: 900;" id="brutal_paid">0.00</div>
         </div>
         <div class="brutal-summary-box">
             <div style="font-size: 12px;">الآجل (المتبقي)</div>
             <div style="font-size: 24px; font-weight: 900;" id="brutal_remaining">0.00</div>
         </div>
+        <?php if (!$is_purchase_report): ?>
         <div class="brutal-summary-box">
             <div style="font-size: 12px;">الأرباح</div>
             <div style="font-size: 24px; font-weight: 900;" id="brutal_profit">0.00</div>
         </div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 </div>

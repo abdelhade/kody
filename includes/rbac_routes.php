@@ -167,6 +167,7 @@ return [
     'ajax/get_audit_history.php'    => 'inventory.audit',
 
     // بحث الأصناف المشترك
+    'ajax/pos_last_invoices.php'         => ['pos.use', 'pos.closed_sessions'],
     'ajax/search_item.php'               => $itemLookup,
     'ajax/search_items.php'              => $itemLookup,
     'ajax/search_items_advanced.php'     => $itemLookup,
