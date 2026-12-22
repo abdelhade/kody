@@ -167,14 +167,12 @@ if (isset($rowstg) && is_array($rowstg)) {
                 <?php endif; ?>
 
                 <?php
-                $rowlstitm = $conn->query('SELECT MAX(code) AS max_code FROM myitems')->fetch_assoc();
-                $maxCode = $rowlstitm['max_code'] ?? null;
-                if ($maxCode === null) {
-                    $itmid = 1;
-                } elseif ($isEdit) {
+                if ($isEdit && isset($rowitm['code']) && $rowitm['code'] !== '' && $rowitm['code'] !== null) {
                     $itmid = $rowitm['code'];
                 } else {
-                    $itmid = (int) $maxCode + 1;
+                    $rowlstitm = $conn->query('SELECT MAX(code) AS max_code FROM myitems')->fetch_assoc();
+                    $maxCode = $rowlstitm['max_code'] ?? null;
+                    $itmid = $maxCode === null ? 1 : ((int) $maxCode + 1);
                 }
                 
                 // آخر باركود عموماً (أصناف + وحدات + باركودات إضافية) ثم +1

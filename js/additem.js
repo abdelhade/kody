@@ -170,7 +170,7 @@ $(document).ready(function() {
         clone.removeClass('urow-base');
         clone.find('input[name="iu_id[]"]').val('0');
         clone.find('input[name="u_val[]"]').val(String(factor)).prop('readonly', false);
-        clone.find('input[name="unit_barcode[]"]').val('').removeClass('is-valid is-invalid').removeData('invalid').removeData('linked');
+        clone.find('input[name="unit_barcode[]"]').val('').removeClass('is-valid is-invalid').removeData('invalid').removeData('linked').removeData('lastChecked').removeData('unitTimer');
         clone.find('.unit-barcode-error').addClass('d-none');
         clone.find('.unit-extra-barcodes').val('[]');
         clone.find('.unit-extra-bc-count').text('0').addClass('d-none');
@@ -218,8 +218,22 @@ $(document).ready(function() {
         iname: false
     };
 
-    let typingTimer;
+    const fieldTimers = {};
     const doneTypingInterval = 500;
+
+    // تخزين القيم المبدئية الصحيحة لتفادي طلبات AJAX مكررة عند التنقل بالحقول دون تعديل
+    $('#barcode, #iname').each(function() {
+        const initVal = ($(this).val() || '').trim();
+        if (initVal !== '') {
+            $(this).data('lastChecked', initVal).data('lastValid', true);
+        }
+    });
+    $('.unit-barcode-input').each(function() {
+        const initVal = ($(this).val() || '').trim();
+        if (initVal !== '') {
+            $(this).data('lastChecked', initVal).data('invalid', false);
+        }
+    });
 
     function validateField(fieldId, fieldName) {
         const input = $('#' + fieldId);
@@ -228,9 +242,17 @@ $(document).ready(function() {
         const errorSpan = $('#' + fieldId + 'Error');
 
         if (!value) {
-            input.removeClass('is-invalid');
+            input.removeClass('is-invalid is-valid').removeData('lastChecked');
             errorSpan.addClass('d-none');
             validationErrors[fieldId] = false;
+            return;
+        }
+
+        if (input.data('lastChecked') === value) {
+            const wasValid = input.data('lastValid') !== false;
+            input.toggleClass('is-invalid', !wasValid).toggleClass('is-valid', wasValid);
+            errorSpan.toggleClass('d-none', wasValid);
+            validationErrors[fieldId] = !wasValid;
             return;
         }
 
@@ -244,12 +266,13 @@ $(document).ready(function() {
             },
             dataType: 'json',
             success: function(response) {
+                input.data('lastChecked', value);
                 if (response.valid === false) {
-                    input.addClass('is-invalid');
+                    input.removeClass('is-valid').addClass('is-invalid').data('lastValid', false);
                     errorSpan.text(response.message).removeClass('d-none');
                     validationErrors[fieldId] = true;
                 } else {
-                    input.removeClass('is-invalid').addClass('is-valid');
+                    input.removeClass('is-invalid').addClass('is-valid').data('lastValid', true);
                     errorSpan.addClass('d-none');
                     validationErrors[fieldId] = false;
                 }
@@ -326,22 +349,27 @@ $(document).ready(function() {
     });
 
     $('#barcode').on('keyup', function() {
-        clearTimeout(typingTimer);
+        clearTimeout(fieldTimers.barcode);
         const input = $(this);
-        input.removeClass('is-valid is-invalid');
-        typingTimer = setTimeout(() => validateField('barcode', 'barcode'), doneTypingInterval);
+        if (input.val().trim() !== input.data('lastChecked')) {
+            input.removeClass('is-valid is-invalid');
+        }
+        fieldTimers.barcode = setTimeout(() => validateField('barcode', 'barcode'), doneTypingInterval);
     });
 
     $('#iname').on('keyup', function() {
-        clearTimeout(typingTimer);
+        clearTimeout(fieldTimers.iname);
         const input = $(this);
-        input.removeClass('is-valid is-invalid');
-        typingTimer = setTimeout(() => validateField('iname', 'iname'), doneTypingInterval);
+        if (input.val().trim() !== input.data('lastChecked')) {
+            input.removeClass('is-valid is-invalid');
+        }
+        fieldTimers.iname = setTimeout(() => validateField('iname', 'iname'), doneTypingInterval);
     });
 
     $('#barcode, #iname').on('blur', function() {
-        clearTimeout(typingTimer);
-        validateField($(this).attr('id'), $(this).attr('name'));
+        const id = $(this).attr('id');
+        clearTimeout(fieldTimers[id]);
+        validateField(id, $(this).attr('name'));
     });
 
     function validateUnitBarcode(input) {
@@ -350,7 +378,7 @@ $(document).ready(function() {
         const errorSpan = input.siblings('.unit-barcode-error');
 
         if (!value) {
-            input.removeClass('is-invalid');
+            input.removeClass('is-invalid is-valid').removeData('lastChecked');
             errorSpan.addClass('d-none');
             input.data('invalid', false);
             return;
@@ -371,9 +399,16 @@ $(document).ready(function() {
         });
 
         if (localDuplicate) {
-            input.removeClass('is-valid').addClass('is-invalid');
+            input.removeClass('is-valid').addClass('is-invalid').removeData('lastChecked');
             errorSpan.text('الباركود مكرر في نفس الصنف').removeClass('d-none');
             input.data('invalid', true);
+            return;
+        }
+
+        if (input.data('lastChecked') === value) {
+            const wasInvalid = Boolean(input.data('invalid'));
+            input.toggleClass('is-invalid', wasInvalid).toggleClass('is-valid', !wasInvalid);
+            errorSpan.toggleClass('d-none', !wasInvalid);
             return;
         }
 
@@ -387,6 +422,7 @@ $(document).ready(function() {
             },
             dataType: 'json',
             success: function(response) {
+                input.data('lastChecked', value);
                 if (response.valid === false) {
                     input.removeClass('is-valid').addClass('is-invalid');
                     errorSpan.text(response.message).removeClass('d-none');
@@ -401,15 +437,18 @@ $(document).ready(function() {
     }
 
     $(document).on('keyup', '.unit-barcode-input', function() {
-        clearTimeout(typingTimer);
         const input = $(this);
-        input.removeClass('is-valid is-invalid');
-        typingTimer = setTimeout(() => validateUnitBarcode(input), doneTypingInterval);
+        clearTimeout(input.data('unitTimer'));
+        if (input.val().trim() !== input.data('lastChecked')) {
+            input.removeClass('is-valid is-invalid');
+        }
+        input.data('unitTimer', setTimeout(() => validateUnitBarcode(input), doneTypingInterval));
     });
 
     $(document).on('blur', '.unit-barcode-input', function() {
-        clearTimeout(typingTimer);
-        validateUnitBarcode($(this));
+        const input = $(this);
+        clearTimeout(input.data('unitTimer'));
+        validateUnitBarcode(input);
     });
 
     $('#item-main-form').on('submit', function(e) {

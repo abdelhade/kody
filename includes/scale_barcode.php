@@ -65,29 +65,98 @@ function kody_scale_find_item_barcode(array $cfg, int $plu): array
     ]));
 }
 
-/** أول رقم فاضي في مدى الميزان يتحط باركود لصنف ميزان جديد */
+/** أول رقم فاضي في مدى الميزان يتحط باركود لصنف ميزان جديد (باستخدام فهارس الباركود على دفعات صغيرة) */
 function kody_next_scale_barcode(mysqli $conn, array $cfg): ?string
 {
     if (!$cfg['enabled']) {
         return null;
     }
+
+    $start = max(1, (int) $cfg['from']);
+    $end = (int) $cfg['to'];
+    if ($end < $start) {
+        return null;
+    }
+
+    $hasExtra = function_exists('kody_barcodes_unit_ready') && kody_barcodes_unit_ready($conn);
+    $chunkSize = 200;
+    $maxIndexedSpan = 10000;
+
+    $scanEnd = min($end, $start + $maxIndexedSpan - 1);
+    for ($chunkStart = $start; $chunkStart <= $scanEnd; $chunkStart += $chunkSize) {
+        $chunkEnd = min($scanEnd, $chunkStart + $chunkSize - 1);
+        $candMap = [];
+        for ($n = $chunkStart; $n <= $chunkEnd; $n++) {
+            $raw = (string) $n;
+            $padded = str_pad($raw, $cfg['code_digits'], '0', STR_PAD_LEFT);
+            $candMap[$raw] = true;
+            $candMap[$padded] = true;
+        }
+        $candidates = array_keys($candMap);
+        $placeholders = implode(',', array_fill(0, count($candidates), '?'));
+        $partTypes = str_repeat('s', count($candidates));
+
+        $sql = "SELECT barcode AS bc FROM myitems
+                WHERE COALESCE(isdeleted, 0) = 0 AND barcode IN ({$placeholders})
+                UNION ALL
+                SELECT iu.unit_barcode AS bc FROM item_units iu
+                INNER JOIN myitems m ON m.id = iu.item_id
+                WHERE COALESCE(m.isdeleted, 0) = 0 AND COALESCE(iu.isdeleted, 0) = 0 AND iu.unit_barcode IN ({$placeholders})";
+        $bindTypes = $partTypes . $partTypes;
+        $bindValues = array_merge($candidates, $candidates);
+
+        if ($hasExtra) {
+            $sql .= " UNION ALL
+                      SELECT xb.barcode AS bc FROM barcodes xb
+                      INNER JOIN myitems m ON m.id = xb.item_id
+                      WHERE COALESCE(m.isdeleted, 0) = 0 AND COALESCE(xb.isdeleted, 0) = 0 AND xb.barcode IN ({$placeholders})";
+            $bindTypes .= $partTypes;
+            $bindValues = array_merge($bindValues, $candidates);
+        }
+
+        $used = [];
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param($bindTypes, ...$bindValues);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($row = $res->fetch_assoc()) {
+            $bc = trim((string) $row['bc']);
+            if ($bc !== '' && ctype_digit($bc)) {
+                $used[(int) $bc] = true;
+            }
+        }
+        $stmt->close();
+
+        for ($n = $chunkStart; $n <= $chunkEnd; $n++) {
+            if (!isset($used[$n])) {
+                return (string) $n;
+            }
+        }
+    }
+
+    if ($end <= $scanEnd) {
+        return null;
+    }
+
+    // احتياطي فقط لو مدى الميزان أكبر من 10000 رقم وأول 10000 كلهم محجوزين
     $used = [];
     $res = $conn->query(
-        "SELECT CAST(barcode AS UNSIGNED) AS n FROM myitems WHERE isdeleted = 0 AND barcode REGEXP '^[0-9]+$'
+        "SELECT CAST(barcode AS UNSIGNED) AS n FROM myitems WHERE COALESCE(isdeleted, 0) = 0 AND barcode REGEXP '^[0-9]{1,18}$'
          UNION SELECT CAST(iu.unit_barcode AS UNSIGNED) FROM item_units iu
            INNER JOIN myitems m ON m.id = iu.item_id
-           WHERE m.isdeleted = 0 AND COALESCE(iu.isdeleted, 0) = 0 AND iu.unit_barcode REGEXP '^[0-9]+$'"
+           WHERE COALESCE(m.isdeleted, 0) = 0 AND COALESCE(iu.isdeleted, 0) = 0 AND iu.unit_barcode REGEXP '^[0-9]{1,18}$'"
     );
     while ($res && ($row = $res->fetch_assoc())) {
         $n = (int) $row['n'];
-        if ($n >= $cfg['from'] && $n <= $cfg['to']) {
+        if ($n > $scanEnd && $n <= $end) {
             $used[$n] = true;
         }
     }
-    for ($n = $cfg['from']; $n <= $cfg['to']; $n++) {
-        if ($n > 0 && !isset($used[$n])) {
+    for ($n = $scanEnd + 1; $n <= $end; $n++) {
+        if (!isset($used[$n])) {
             return (string) $n;
         }
     }
+
     return null;
 }

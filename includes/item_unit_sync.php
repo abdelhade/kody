@@ -172,6 +172,11 @@ function kody_barcodes_unit_ready(mysqli $conn): bool
         return $ready;
     }
 
+    if (is_array($GLOBALS['rowstg'] ?? null) && array_key_exists('last_barcode_extra_id', $GLOBALS['rowstg'])) {
+        $ready = true;
+        return true;
+    }
+
     $table = $conn->query("SHOW TABLES LIKE 'barcodes'");
     if (!$table || $table->num_rows === 0) {
         $ready = false;
@@ -285,21 +290,171 @@ function kody_barcode_taken(mysqli $conn, string $barcode, int $excludeItemId = 
     return $hit;
 }
 
+function kody_auto_barcode_tracker_ready(mysqli $conn): bool
+{
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
+
+    if (is_array($GLOBALS['rowstg'] ?? null) && array_key_exists('last_auto_barcode', $GLOBALS['rowstg'])) {
+        $ready = true;
+        return true;
+    }
+
+    $col = $conn->query("SHOW COLUMNS FROM settings LIKE 'last_auto_barcode'");
+    $ready = $col && $col->num_rows > 0;
+    return $ready;
+}
+
+/**
+ * يحدّث أعلى باركود رقمي مسجّل في الإعدادات عند حفظ أو تعديل باركود رقمي أعلى.
+ */
+function kody_bump_auto_barcode(mysqli $conn, string $barcode): void
+{
+    $barcode = trim($barcode);
+    if ($barcode === '' || strlen($barcode) > 18 || !ctype_digit($barcode)) {
+        return;
+    }
+    if (!kody_auto_barcode_tracker_ready($conn)) {
+        return;
+    }
+
+    $num = (int) $barcode;
+    $current = (int) ($GLOBALS['rowstg']['last_auto_barcode'] ?? 0);
+    if ($num <= $current) {
+        return;
+    }
+
+    $stmt = $conn->prepare('UPDATE settings SET last_auto_barcode = GREATEST(last_auto_barcode, ?)');
+    $stmt->bind_param('i', $num);
+    $stmt->execute();
+    $stmt->close();
+
+    if (is_array($GLOBALS['rowstg'] ?? null)) {
+        $GLOBALS['rowstg']['last_auto_barcode'] = $num;
+    }
+}
+
+/**
+ * يرجّع أعلى باركود رقمي بالاعتماد على العداد والفهارس (وفحص الصفوف الجديدة فقط لو تم استيراد أصناف).
+ */
+function kody_max_numeric_barcode(mysqli $conn): int
+{
+    $hasExtra = kody_barcodes_unit_ready($conn);
+
+    if (!kody_auto_barcode_tracker_ready($conn)) {
+        $extraMax = $hasExtra
+            ? "COALESCE((SELECT MAX(CAST(xb.barcode AS UNSIGNED)) FROM barcodes xb INNER JOIN myitems m ON m.id = xb.item_id WHERE xb.barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(m.isdeleted, 0) = 0 AND COALESCE(xb.isdeleted, 0) = 0), 0)"
+            : '0';
+        $sql = "SELECT GREATEST(
+                    COALESCE((SELECT MAX(CAST(barcode AS UNSIGNED)) FROM myitems WHERE barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(isdeleted, 0) = 0), 0),
+                    COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.unit_barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(m.isdeleted, 0) = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0),
+                    {$extraMax}
+                ) AS max_barcode";
+        $row = $conn->query($sql);
+        if ($row && ($assoc = $row->fetch_assoc())) {
+            return (int) $assoc['max_barcode'];
+        }
+        return 0;
+    }
+
+    $stg = is_array($GLOBALS['rowstg'] ?? null) ? $GLOBALS['rowstg'] : null;
+    if ($stg === null || !array_key_exists('last_barcode_item_id', $stg)) {
+        $resStg = $conn->query('SELECT last_auto_barcode, last_barcode_item_id, last_barcode_unit_id, last_barcode_extra_id FROM settings LIMIT 1');
+        $stg = ($resStg ? $resStg->fetch_assoc() : null) ?: [];
+    }
+
+    $lastBc = (int) ($stg['last_auto_barcode'] ?? 0);
+    $lastItemId = (int) ($stg['last_barcode_item_id'] ?? 0);
+    $lastUnitId = (int) ($stg['last_barcode_unit_id'] ?? 0);
+    $lastExtraId = (int) ($stg['last_barcode_extra_id'] ?? 0);
+
+    $extraMaxIdSql = $hasExtra ? 'COALESCE((SELECT MAX(id) FROM barcodes), 0)' : '0';
+    $pkRes = $conn->query(
+        "SELECT
+            COALESCE((SELECT MAX(id) FROM myitems), 0) AS max_item_id,
+            COALESCE((SELECT MAX(id) FROM item_units), 0) AS max_unit_id,
+            {$extraMaxIdSql} AS max_extra_id"
+    );
+    $pkRow = ($pkRes ? $pkRes->fetch_assoc() : null) ?: [];
+    $maxItemId = (int) ($pkRow['max_item_id'] ?? 0);
+    $maxUnitId = (int) ($pkRow['max_unit_id'] ?? 0);
+    $maxExtraId = (int) ($pkRow['max_extra_id'] ?? 0);
+
+    $needsDeltaScan = ($maxItemId > $lastItemId)
+        || ($maxUnitId > $lastUnitId)
+        || ($maxExtraId > $lastExtraId)
+        || ($lastBc === 0 && ($maxItemId > 0 || $maxUnitId > 0));
+
+    if ($needsDeltaScan) {
+        $scanItemFrom = ($lastBc === 0) ? 0 : $lastItemId;
+        $scanUnitFrom = ($lastBc === 0) ? 0 : $lastUnitId;
+        $scanExtraFrom = ($lastBc === 0) ? 0 : $lastExtraId;
+
+        if ($hasExtra) {
+            $stmt = $conn->prepare(
+                "SELECT GREATEST(
+                    COALESCE((SELECT MAX(CAST(barcode AS UNSIGNED)) FROM myitems WHERE id > ? AND barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(isdeleted, 0) = 0), 0),
+                    COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.id > ? AND iu.unit_barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(m.isdeleted, 0) = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0),
+                    COALESCE((SELECT MAX(CAST(xb.barcode AS UNSIGNED)) FROM barcodes xb INNER JOIN myitems m ON m.id = xb.item_id WHERE xb.id > ? AND xb.barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(m.isdeleted, 0) = 0 AND COALESCE(xb.isdeleted, 0) = 0), 0)
+                ) AS delta_max"
+            );
+            $stmt->bind_param('iii', $scanItemFrom, $scanUnitFrom, $scanExtraFrom);
+        } else {
+            $stmt = $conn->prepare(
+                "SELECT GREATEST(
+                    COALESCE((SELECT MAX(CAST(barcode AS UNSIGNED)) FROM myitems WHERE id > ? AND barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(isdeleted, 0) = 0), 0),
+                    COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.id > ? AND iu.unit_barcode REGEXP '^[0-9]{1,18}$' AND COALESCE(m.isdeleted, 0) = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0)
+                ) AS delta_max"
+            );
+            $stmt->bind_param('ii', $scanItemFrom, $scanUnitFrom);
+        }
+        $stmt->execute();
+        $resDelta = $stmt->get_result();
+        $deltaRow = $resDelta ? $resDelta->fetch_assoc() : null;
+        $stmt->close();
+
+        $deltaMax = (int) ($deltaRow['delta_max'] ?? 0);
+        if ($deltaMax > $lastBc) {
+            $lastBc = $deltaMax;
+        }
+
+        $upd = $conn->prepare(
+            'UPDATE settings SET last_auto_barcode = ?, last_barcode_item_id = ?, last_barcode_unit_id = ?, last_barcode_extra_id = ?'
+        );
+        $upd->bind_param('iiii', $lastBc, $maxItemId, $maxUnitId, $maxExtraId);
+        $upd->execute();
+        $upd->close();
+
+        if (is_array($GLOBALS['rowstg'] ?? null)) {
+            $GLOBALS['rowstg']['last_auto_barcode'] = $lastBc;
+            $GLOBALS['rowstg']['last_barcode_item_id'] = $maxItemId;
+            $GLOBALS['rowstg']['last_barcode_unit_id'] = $maxUnitId;
+            $GLOBALS['rowstg']['last_barcode_extra_id'] = $maxExtraId;
+        }
+    }
+
+    // لو آخر صنف أُضيف تم حذفه، نسمح بإعادة استخدام رقمه مباشرة
+    if ($lastBc > 0 && !kody_barcode_taken($conn, (string) $lastBc)) {
+        if ($lastBc === 1 || kody_barcode_taken($conn, (string) ($lastBc - 1))) {
+            $lastBc--;
+            $upd = $conn->prepare('UPDATE settings SET last_auto_barcode = ?');
+            $upd->bind_param('i', $lastBc);
+            $upd->execute();
+            $upd->close();
+            if (is_array($GLOBALS['rowstg'] ?? null)) {
+                $GLOBALS['rowstg']['last_auto_barcode'] = $lastBc;
+            }
+        }
+    }
+
+    return $lastBc;
+}
+
 function kody_next_barcode(mysqli $conn): string
 {
-    $extraMax = kody_barcodes_unit_ready($conn)
-        ? "COALESCE((SELECT MAX(CAST(xb.barcode AS UNSIGNED)) FROM barcodes xb INNER JOIN myitems m ON m.id = xb.item_id WHERE xb.barcode REGEXP '^[0-9]+$' AND m.isdeleted = 0 AND COALESCE(xb.isdeleted, 0) = 0), 0)"
-        : '0';
-    $sql = "SELECT GREATEST(
-                COALESCE((SELECT MAX(CAST(barcode AS UNSIGNED)) FROM myitems WHERE barcode REGEXP '^[0-9]+$' AND isdeleted = 0), 0),
-                COALESCE((SELECT MAX(CAST(iu.unit_barcode AS UNSIGNED)) FROM item_units iu INNER JOIN myitems m ON m.id = iu.item_id WHERE iu.unit_barcode REGEXP '^[0-9]+$' AND m.isdeleted = 0 AND COALESCE(iu.isdeleted, 0) = 0), 0),
-                {$extraMax}
-            ) AS max_barcode";
-    $row = $conn->query($sql);
-    $max = 0;
-    if ($row && ($assoc = $row->fetch_assoc())) {
-        $max = (int) $assoc['max_barcode'];
-    }
+    $max = kody_max_numeric_barcode($conn);
     // مدى باركودات الميزان محجوز لأصناف الميزان فقط
     require_once __DIR__ . '/scale_barcode.php';
     $scaleCfg = kody_scale_config($GLOBALS['rowstg'] ?? []);
@@ -403,18 +558,27 @@ function kody_prepare_unit_barcodes(mysqli $conn, string $itemBarcode, array $ro
         throw new RuntimeException('no_base_unit');
     }
 
+    kody_bump_auto_barcode($conn, $itemBarcode);
+    foreach ($rows as $row) {
+        kody_bump_auto_barcode($conn, (string) $row['barcode']);
+    }
+
     return $rows;
 }
 
 function kody_unit_barcode_addend(mysqli $conn): string
 {
     require_once __DIR__ . '/barcode_design.php';
-    $col = $conn->query("SHOW COLUMNS FROM settings LIKE 'barcode_design'");
-    if (!$col || $col->num_rows === 0) {
-        return '0';
+    if (is_array($GLOBALS['rowstg'] ?? null) && array_key_exists('barcode_design', $GLOBALS['rowstg'])) {
+        $assoc = $GLOBALS['rowstg'];
+    } else {
+        $col = $conn->query("SHOW COLUMNS FROM settings LIKE 'barcode_design'");
+        if (!$col || $col->num_rows === 0) {
+            return '0';
+        }
+        $row = $conn->query('SELECT barcode_design FROM settings LIMIT 1');
+        $assoc = $row ? $row->fetch_assoc() : null;
     }
-    $row = $conn->query('SELECT barcode_design FROM settings LIMIT 1');
-    $assoc = $row ? $row->fetch_assoc() : null;
     $design = kody_barcode_design_load(is_array($assoc) ? $assoc : []);
     $add = preg_replace('/\D/', '', (string) ($design['unit_barcode_add'] ?? ''));
     if ($add === '' || preg_match('/^0+$/', $add)) {
@@ -457,11 +621,7 @@ function kody_add_barcode_number(string $barcode, string $addend): string
 function kody_make_unit_barcode(mysqli $conn, string $seed, int $index, array $reserved, int $excludeItemId): string
 {
     $seed = $seed !== '' ? $seed : '0';
-    $max = 0;
-    $row = $conn->query("SELECT COALESCE(MAX(CAST(barcode AS UNSIGNED)), 0) AS max_barcode FROM myitems WHERE barcode REGEXP '^[0-9]+$'");
-    if ($row && ($assoc = $row->fetch_assoc())) {
-        $max = (int) $assoc['max_barcode'];
-    }
+    $max = kody_max_numeric_barcode($conn);
     for ($n = 0; $n < 200; $n++) {
         $prefixed = '99' . $index . ($n === 0 ? '' : (string) $n) . $seed;
         $candidate = strlen($prefixed) <= 20 ? $prefixed : (string) ($max + $n + 1);
@@ -632,6 +792,7 @@ function kody_prepare_extra_barcodes(mysqli $conn, string $itemBarcode, array $r
             }
             $reserved[$bc] = true;
             $clean[] = $bc;
+            kody_bump_auto_barcode($conn, $bc);
         }
         $rows[$i]['extra_barcodes'] = $clean;
     }
