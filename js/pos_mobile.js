@@ -269,6 +269,23 @@ $(document).ready(function() {
             return;
         }
 
+        let invalidQtyInput = null;
+        let invalidRowNum = 0;
+        $('input[name="itmqty[]"]').each(function(idx) {
+            const val = parseFloat($(this).val());
+            if (isNaN(val) || val <= 0) {
+                invalidQtyInput = $(this);
+                invalidRowNum = idx + 1;
+                return false;
+            }
+        });
+        if (invalidQtyInput) {
+            alert('تنبيه: الكمية في الصف رقم ' + invalidRowNum + ' لا يمكن أن تكون صفراً أو فارغة');
+            $('#paymentModal').modal('hide');
+            invalidQtyInput.focus().select();
+            return;
+        }
+
         // Disable button to prevent double submit
         $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> جاري الحفظ...');
         

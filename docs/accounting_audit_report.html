@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير المراجعة المحاسبية والتشغيلية — نظام Kody POS (قاعدة بيانات ali)</title>
+  <style>
+    :root {
+      --bg: #F9FAFB;
+      --surface: #FFFFFF;
+      --text: #111827;
+      --muted: #4B5563;
+      --border: #E5E7EB;
+      --cobalt: #0047AB;
+      --cobalt-soft: #EFF6FF;
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --green: #059669;
+      --green-soft: #ECFDF5;
+      --red: #DC2626;
+      --red-soft: #FEF2F2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, 'Segoe UI', Tahoma, sans-serif;
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .header-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--cobalt);
+      border-radius: 10px;
+      padding: 24px 28px;
+      margin-bottom: 24px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--text);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .badge-cobalt { background: var(--cobalt-soft); color: var(--cobalt); }
+    .badge-green { background: var(--green-soft); color: var(--green); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-red { background: var(--red-soft); color: var(--red); }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .kpi-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: Consolas, monospace;
+      color: var(--text);
+    }
+    .kpi-sub {
+      font-size: 12px;
+      margin-top: 4px;
+      color: var(--green);
+      font-weight: 600;
+    }
+    .kpi-sub.warn { color: var(--amber); }
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px 26px;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 0 0 14px 0;
+      font-size: 19px;
+      color: var(--text);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    h3 {
+      margin: 16px 0 8px 0;
+      font-size: 16px;
+      color: var(--cobalt);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    th {
+      background: #111827;
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    tr:hover td {
+      background: #F9FAFB;
+    }
+    .num {
+      font-family: Consolas, monospace;
+      direction: ltr;
+      text-align: left;
+      white-space: nowrap;
+    }
+    code {
+      font-family: Consolas, monospace;
+      background: #F3F4F6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      direction: ltr;
+      display: inline-block;
+    }
+    .finding {
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--red);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      background: #FFFFFF;
+    }
+    .finding.warn { border-right-color: var(--amber); }
+    .finding.ok { border-right-color: var(--green); }
+    .finding-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    ul {
+      margin: 8px 0 0 0;
+      padding-right: 20px;
+    }
+    li { margin-bottom: 6px; }
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 28px;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .section-card, .header-card, .kpi-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-card">
+      <div class="header-top">
+        <h1>تقرير المراجعة المحاسبية والتشغيلية — Kody POS</h1>
+        <span class="badge badge-cobalt">قاعدة البيانات النشطة: ali</span>
+      </div>
+      <p class="meta">
+        المسار المصدري: <code>D:\xampp\htdocs\kody</code> &nbsp;|&nbsp;
+        تاريخ الفحص: <code>2026-12-26</code> &nbsp;|&nbsp;
+        نطاق الفحص: الكود المصدري + فحص قيود وحركات قاعدة البيانات الحية (قراءة فقط)
+      </p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">ميزان المراجعة (مدين = دائن)</div>
+        <div class="kpi-value">16,304,762.00</div>
+        <div class="kpi-sub">متزن بالكامل (الفرق = 0.00)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">القيود غير المتزنة / اليتيمة</div>
+        <div class="kpi-value">0 / 0</div>
+        <div class="kpi-sub">لا توجد قيود مكسورة أو يتيمة</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">تطابق أرصدة الحسابات والمخزون</div>
+        <div class="kpi-value">0 فروقات</div>
+        <div class="kpi-sub">acc_head.balance و itmqty متطابقان</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">فواتير بيع/مردود بدون قيد COGS</div>
+        <div class="kpi-value">605 فاتورة</div>
+        <div class="kpi-sub warn">تكلفة غير مقيدة: 2,182,376.90</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h2>
+        <span>1. الموقف المالي العام وميزان المراجعة (قاعدة بيانات ali)</span>
+        <span class="badge badge-green">المعادلة المحاسبية متزنة</span>
+      </h2>
+      <table>
+        <thead>
+          <tr>
+            <th>البند المحاسبي</th>
+            <th>نطاق الكود</th>
+            <th>القيمة المسجلة</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>إجمالي الأصول (Assets)</td>
+            <td><code>1%</code></td>
+            <td class="num">6,211,860.00</td>
+            <td><span class="badge badge-green">مطابق</span></td>
+          </tr>
+          <tr>
+            <td>إجمالي الخصوم (Liabilities)</td>
+            <td><code>21%</code></td>
+            <td class="num">3,713,894.00</td>
+            <td><span class="badge badge-green">مطابق</span></td>
+          </tr>
+          <tr>
+            <td>حقوق الملكية (Equity)</td>
+            <td><code>22%</code></td>
+            <td class="num">0.00</td>
+            <td><span class="badge badge-green">مطابق</span></td>
+          </tr>
+          <tr>
+            <td>صافي الربح المحاسبي (الإيرادات 3% − المصروفات والتكاليف 4%)</td>
+            <td><code>3% - 4%</code></td>
+            <td class="num">2,497,966.00</td>
+            <td><span class="badge badge-green">الفرق في الميزانية = 0</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-card">
+      <h2>
+        <span>2. ملخص المستندات النشطة في جدول ot_head</span>
+        <span class="badge badge-cobalt">تحليل فعلي للبيانات</span>
+      </h2>
+      <table>
+        <thead>
+          <tr>
+            <th>pro_tybe</th>
+            <th>journal_tybe</th>
+            <th>نوع المستند حسب InvoiceProcessor</th>
+            <th>عدد المستندات</th>
+            <th>إجمالي fat_net</th>
+            <th>إجمالي pro_value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td>
+            <td class="num">1</td>
+            <td>سند قبض (<code>RECEIPT</code>)</td>
+            <td class="num">845</td>
+            <td class="num">0.00</td>
+            <td class="num">3,059,533.00</td>
+          </tr>
+          <tr>
+            <td class="num">2</td>
+            <td class="num">2</td>
+            <td>سند دفع (<code>PAYMENT</code>)</td>
+            <td class="num">199</td>
+            <td class="num">0.00</td>
+            <td class="num">2,097,080.00</td>
+          </tr>
+          <tr>
+            <td class="num">3</td>
+            <td class="num">3</td>
+            <td>فاتورة مبيعات (<code>SALES</code>)</td>
+            <td class="num">861</td>
+            <td class="num">3,646,360.00</td>
+            <td class="num">3,659,591.00</td>
+          </tr>
+          <tr>
+            <td class="num">4</td>
+            <td class="num">4</td>
+            <td>فاتورة مشتريات (<code>PURCHASE</code>)</td>
+            <td class="num">97</td>
+            <td class="num">5,815,239.00</td>
+            <td class="num">5,950,895.00</td>
+          </tr>
+          <tr>
+            <td class="num">9</td>
+            <td class="num">9</td>
+            <td>كاشير (<code>POS</code>)</td>
+            <td class="num">4</td>
+            <td class="num">19,106.00</td>
+            <td class="num">19,106.00</td>
+          </tr>
+          <tr>
+            <td class="num">10</td>
+            <td class="num">10</td>
+            <td>مردود مشتريات (<code>PURCHASE_RETURN</code>)</td>
+            <td class="num">10</td>
+            <td class="num">178,600.00</td>
+            <td class="num">178,600.00</td>
+          </tr>
+          <tr>
+            <td class="num">11</td>
+            <td class="num">11</td>
+            <td>مردود مبيعات (<code>SALES_RETURN</code>)</td>
+            <td class="num">74</td>
+            <td class="num">177,320.00</td>
+            <td class="num">177,440.00</td>
+          </tr>
+          <tr>
+            <td class="num">14</td>
+            <td class="num">14</td>
+            <td>عرض سعر (<code>OFFER</code>)</td>
+            <td class="num">1</td>
+            <td class="num">932.00</td>
+            <td class="num">932.00</td>
+          </tr>
+          <tr>
+            <td class="num">16</td>
+            <td class="num">16</td>
+            <td>تحويل نقدية بين الصناديق</td>
+            <td class="num">32</td>
+            <td class="num">0.00</td>
+            <td class="num">100,430.00</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-card">
+      <h2>
+        <span>3. الأخطاء والملاحظات المحاسبية المكتشفة</span>
+        <span class="badge badge-red">تحتاج معالجة</span>
+      </h2>
+
+      <div class="finding">
+        <div class="finding-title">
+          <span>أولاً: خلط أنواع المستندات في قائمة الأرباح والخسائر</span>
+          <span class="badge badge-red">خطأ جسيم</span>
+        </div>
+        <p>
+          في <code>classes/ProfitLossCalculator.php</code> (السطور 53–57 و155–156) وفي <code>profit_loss.php</code> (السطور 66–70):
+        </p>
+        <ul>
+          <li>يُجمع <code>pro_tybe = 10</code> على أنه <strong>مبيعات آجلة (credit_sales)</strong>، بينما القيمة <code>10</code> هي <strong>مردود مشتريات (PURCHASE_RETURN)</strong>. على بيانات <code>ali</code>، أدى ذلك إلى تضخيم المبيعات بمبلغ <code>178,600.00</code> خطأً.</li>
+          <li>في <code>ProfitLossCalculator.php</code> يُجمع <code>pro_tybe IN (1, 4)</code> كإجمالي مشتريات و<code>pro_tybe = 2</code> كمردود مشتريات، بينما <code>1</code> و<code>2</code> هما <strong>سند قبض وسند دفع</strong> وليسا فواتير مشتريات أو مردود!</li>
+          <li>الشرط <code>pro_tybe = 3 AND journal_tybe = 3</code> قد يستبعد أي فاتورة مبيعات تختلف قيمة <code>journal_tybe</code> فيها عن <code>3</code>.</li>
+        </ul>
+      </div>
+
+      <div class="finding">
+        <div class="finding-title">
+          <span>ثانياً: 605 فاتورة مبيعات ومردود مبيعات بدون قيد تكلفة مبيعات (COGS)</span>
+          <span class="badge badge-red">أثر مالي مباشر</span>
+        </div>
+        <p>
+          فحص قيود التكلفة (<code>journal_heads.pro_tybe = 20</code>) كشف عن فواتير نشطة لا تملك قيد تكلفة:
+        </p>
+        <ul>
+          <li><strong>553 فاتورة مبيعات (<code>pro_tybe = 3</code>)</strong>: قيمة التكلفة المسجلة ببنودها <code>2,077,219.83</code>.</li>
+          <li><strong>52 فاتورة مردود مبيعات (<code>pro_tybe = 11</code>)</strong>: قيمة التكلفة المسجلة ببنودها <code>105,157.07</code>.</li>
+          <li>النظام يحتوي على أداة إعادة البناء <code>InvoiceProcessor::rebuildAllCostOfSalesJournals()</code> و<code>recalculateAverageCosts($conn, true)</code> لمعالجة هذه الفواتير بأثر رجعي بعد مراجعتها.</li>
+        </ul>
+      </div>
+
+      <div class="finding warn">
+        <div class="finding-title">
+          <span>ثالثاً: عدم توحيد معيار التاريخ في ProfitLossCalculator.php</span>
+          <span class="badge badge-amber">ملاحظة متوسطة</span>
+        </div>
+        <p>
+          في <code>classes/ProfitLossCalculator.php</code>: تفلتر المبيعات والمشتريات بـ <code>oh.pro_date</code>، وتكلفة المبيعات بـ <code>jh.jdate</code>، بينما تفلتر <strong>الإيرادات الأخرى (32%)</strong> و<strong>المصروفات (44%)</strong> بـ <code>je.crtime</code> (تاريخ الإدخال الفعلي) بدلاً من <code>jh.jdate</code> (التاريخ المحاسبي للقيد).
+        </p>
+      </div>
+
+      <div class="finding warn">
+        <div class="finding-title">
+          <span>رابعاً: تحديث الأرصدة لا يتحقق من حذف رأس القيد</span>
+          <span class="badge badge-amber">ملاحظة متوسطة</span>
+        </div>
+        <p>
+          في <code>refresh_balances.php</code> (السطور 15–20)، يتم تحديث <code>acc_head.balance</code> من <code>journal_entries</code> بشرط <code>journal_entries.isdeleted = 0</code> فقط دون ربط <code>journal_heads</code> والتأكد من <code>jh.isdeleted = 0</code> (بخلاف <code>balance_sheet.php</code> الذي يشترط ذلك).
+        </p>
+      </div>
+
+      <div class="finding ok">
+        <div class="finding-title">
+          <span>خامساً: التصنيع البسيط (Manufacturing.php) وروابط المبيعات (sales.php)</span>
+          <span class="badge badge-green">ملاحظة تشغيلية</span>
+        </div>
+        <ul>
+          <li><code>Manufacturing.php</code> ينفذ خصم الخامات وإضافة المنتج التام في نفس المخزن بدون قيد محاسبي؛ وهو منطق سليم فقط ما دام المخزن واحداً ولا توجد تكاليف تشغيل/أجور إضافية.</li>
+          <li>روابط لوحة التحكم <code>sales.php?q=rebuy</code> و<code>sales.php?q=resale</code> معكوسة التسمية الإنجليزية لكنها مربوطة بشكل صحيح داخل <code>sales.php</code> بـ <code>11</code> (مردود مبيعات) و<code>10</code> (مردود مشتريات).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h2>
+        <span>4. نقاط القوة المؤكدة في التصميم المحاسبي والتشغيلي</span>
+        <span class="badge badge-green">يعمل بكفاءة</span>
+      </h2>
+      <ul>
+        <li><strong>فصل قيود الفاتورة (<code>InvoiceProcessor.php</code>)</strong>: فصل القيد الرئيسي للاستحقاق عن قيد السداد (<code>syncSimplePayment</code>) وعن قيد التكلفة (<code>syncCostOfSalesJournal</code>)، مع توزيع خصم/إضافة الرأس (<code>fat_disc</code> / <code>fat_plus</code>) على تكلفة الشراء وربح الفاتورة.</li>
+        <li><strong>حسابات التعامل النقدي فقط (<code>validateCashPartyPayment</code>)</strong>: منع الآجل والشيكات للحسابات المعلمة بـ <code>cash_only</code>.</li>
+        <li><strong>تقفيل الشيفتات (<code>ShiftCloser.php</code>)</strong>: استخدام <code>GET_LOCK</code>، الجرد الأعمى، ترحيل المتبقي بالدرج (<code>fund_after</code>)، وكشف التعديلات اللاحقة على الفواتير بعد التقفيل (<code>getShift</code>).</li>
+        <li><strong>السندات والميزانية</strong>: حماية السندات بـ <code>form_token</code> و<code>FOR UPDATE</code> في <code>do/doadd_voucher.php</code>، واتزان الميزانية العمومية في <code>balance_sheet.php</code>.</li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      تم إعداد التقرير آلياً من فحص الكود المصدري وقاعدة البيانات الحية <strong>ali</strong> دون تعديل أي بيانات.
+    </div>
+  </div>
+</body>
+</html>

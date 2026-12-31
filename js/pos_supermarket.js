@@ -8,6 +8,10 @@ $(document).ready(function() {
 
     // Focus on barcode input initially and continually
     $('#barcodeInput').focus();
+
+    $('#toggle_invoice_profit').on('change', function() {
+        $('#invoice_profit_display').toggleClass('d-none', !this.checked);
+    });
     
     $(document).on('click', function(e) {
         if (!$(e.target).closest('input, button, select, a, .modal, .select2-container, .select2-dropdown').length) {
@@ -491,6 +495,22 @@ $(document).ready(function() {
         return { disc: disc, pct: pct };
     }
 
+    // تنبيه على مستوى الصف لو سعر البيع الصافي للوحدة أقل من سعر التكلفة
+    function updateBelowCostBadge($row) {
+        const cost = parseFloat($row.attr('data-cost')) || 0;
+        const $badge = $row.find('.below-cost-badge');
+        if (!$badge.length) return;
+        if (cost <= 0) {
+            $badge.addClass('d-none');
+            return;
+        }
+        const qty = parseFloat($row.find('.quantityInput').val()) || 0;
+        const price = parseFloat($row.find('.priceInput').val()) || 0;
+        const disc = parseFloat($row.find('input[name="itmdisc[]"]').val()) || 0;
+        const effectivePrice = qty > 0 ? ((qty * price - disc) / qty) : price;
+        $badge.toggleClass('d-none', !(effectivePrice < cost - 0.0001));
+    }
+
     // إعادة حساب سطر: الإجمالي = الكمية × السعر − الخصم
     function recalcRow($row) {
         const qty = parseFloat($row.find('.quantityInput').val()) || 0;
@@ -500,6 +520,7 @@ $(document).ready(function() {
         $row.find('input[name="itmdisc[]"]').val(d.disc.toFixed(3));
         $row.find('input[name="itmdisc_pct[]"]').val(d.pct.toFixed(2));
         $row.find('.subtotal').val((base - d.disc).toFixed(2));
+        updateBelowCostBadge($row);
     }
 
     $(document).on('input', '.quantityInput, .priceInput, .lineDiscInput', function() {
@@ -522,6 +543,7 @@ $(document).ready(function() {
             let qty = parseFloat(qtyInput.val()) || 0;
             if (qty > 0) priceInput.val(parseFloat(((value + disc) / qty).toFixed(4)));
         }
+        updateBelowCostBadge(row);
         updateTotal();
     });
     $(document).on('change', '.subtotal:not([readonly])', function() {
@@ -662,13 +684,14 @@ $(document).ready(function() {
             let subtotal = qtyToAdd * linePrice;
             
             let html = `
-                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}">
+                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}">
                     <td class="text-center fw-bold text-muted">${rowCount}</td>
                     <td>
                         <input type="hidden" value='${item.id}' name="itmname[]">
                         <input type="hidden" class="barcode" value="${item.barcode}">
                         <input type="hidden" name="u_val[]" value="${item.u_val || 1}">
                         <span class="fw-bold fs-6">${item.name}</span>
+                        <span class="badge bg-danger ms-1 below-cost-badge d-none" title="سعر البيع أقل من سعر التكلفة">أقل من التكلفة</span>
                     </td>
                     <td class="text-center unit-cell fw-bold text-primary">${item.unit_label || item.unit_name || ''}</td>
                     <td>
@@ -697,8 +720,10 @@ $(document).ready(function() {
                 </tr>
             `;
             table.prepend(html); // add to top
+            const $newRow = table.find('tr.item-card-order').first();
+            updateBelowCostBadge($newRow);
             updateTotal();
-            initUnitSelect(table.find('tr.item-card-order').first());
+            initUnitSelect($newRow);
         }
     }
 
@@ -777,8 +802,8 @@ $(document).ready(function() {
             $row.find('input.barcode').val(u.barcode);
             $row.attr('data-itemid', u.barcode);
         }
-        $row.attr({ 'data-price1': u.price1, 'data-price2': u.price2, 'data-price3': u.price3 });
-        $row.data({ price1: u.price1, price2: u.price2, price3: u.price3 });
+        $row.attr({ 'data-price1': u.price1, 'data-price2': u.price2, 'data-price3': u.price3, 'data-cost': parseFloat(u.cost_price) || 0 });
+        $row.data({ price1: u.price1, price2: u.price2, price3: u.price3, cost: parseFloat(u.cost_price) || 0 });
 
         let price = priceFromValues(u.price1, u.price2, u.price3, selectedInvoicePriceList());
         if (!(price > 0) && oldUVal > 0) {
@@ -849,6 +874,22 @@ $(document).ready(function() {
         $('#total').val(total.toFixed(2));
         $('#discount').val(headDisc.toFixed(2));
         $('#discount_pct').val(headPct.toFixed(2));
+
+        const $profitBadge = $('#invoice_profit_display');
+        if ($profitBadge.length) {
+            let totalCost = 0;
+            $('#itemData tr.item-card-order').each(function() {
+                const q = parseFloat($(this).find('.quantityInput').val()) || 0;
+                const c = parseFloat($(this).attr('data-cost')) || 0;
+                totalCost += q * c;
+            });
+            const profit = (typeof isReturnMode === 'function' && isReturnMode())
+                ? -(net - totalCost)
+                : (net - totalCost);
+            $profitBadge.text('الربح: ' + profit.toFixed(2));
+            $profitBadge.toggleClass('bg-danger text-white', profit < 0)
+                        .toggleClass('bg-info text-dark', profit >= 0);
+        }
         $('#net_val').val(net.toFixed(2));
         $('#net_display').text(net.toFixed(2));
         $('#head_disc_note').text(headDisc > 0 ? '(بعد خصم ' + headDisc.toFixed(2) + ')' : '')
@@ -925,6 +966,23 @@ $(document).ready(function() {
     window.submitSupermarketPOS = function(action) {
         if ($('.item-card-order').length === 0) {
             Swal.fire('تنبيه', 'الفاتورة فارغة', 'warning');
+            return false;
+        }
+
+        let invalidQtyInput = null;
+        let invalidRowNum = 0;
+        $('input[name="itmqty[]"]').each(function(idx) {
+            const val = parseFloat($(this).val());
+            if (isNaN(val) || val <= 0) {
+                invalidQtyInput = $(this);
+                invalidRowNum = idx + 1;
+                return false;
+            }
+        });
+        if (invalidQtyInput) {
+            Swal.fire('تنبيه', 'الكمية في الصف رقم ' + invalidRowNum + ' لا يمكن أن تكون صفراً أو فارغة', 'warning').then(() => {
+                invalidQtyInput.focus().select();
+            });
             return false;
         }
 

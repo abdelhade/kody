@@ -1308,6 +1308,16 @@ function validatePOSForm() {
         alert('خطأ: لا توجد أصناف في النموذج');
         return false;
     }
+
+    for (let i = 0; i < itmqtys.length; i++) {
+        const qtyInput = $(itmqtys[i]);
+        const qtyVal = parseFloat(qtyInput.val());
+        if (isNaN(qtyVal) || qtyVal <= 0) {
+            alert('تنبيه: الكمية في الصف رقم ' + (i + 1) + ' لا يمكن أن تكون صفراً أو فارغة');
+            qtyInput.focus().select();
+            return false;
+        }
+    }
     
     let pro_tybe = $('input[name="pro_tybe"]').val();
     let store_id = $('select[name="store_id"]').val();

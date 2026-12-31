@@ -2782,6 +2782,8 @@ class InvoiceProcessor {
             $baseQty = $qty * $uVal;
             if ($qty < 0) {
                 $errors[] = 'سطر ' . $rowNo . ': الكمية سالبة';
+            } elseif ($proTybe === self::INVOICE_TYPES['POS'] && abs($qty) < 0.0000001) {
+                $errors[] = 'سطر ' . $rowNo . ': الكمية صفر';
             }
 
             if ($salePriceOnLine) {

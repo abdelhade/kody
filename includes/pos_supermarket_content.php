@@ -13,6 +13,7 @@ $isPosEdit = isset($_GET['edit']);
 $canPosReturn  = !$isPosEdit && Can::check('pos.return');
 $canPosCredit  = Can::check('pos.credit_sale');
 $canPosDiscount = Can::check('pos.discount');
+$canPosProfit  = Can::check('pos.view_profit');
 // خصم الفاتورة المحفوظ (تعديل فاتورة قديمة) — يفضل محفوظ حتى لو المستخدم معندوش صلاحية الخصم
 $savedHeadDisc = ($isPosEdit && isset($_GET['edit']))
     ? (float) ($conn->query('SELECT COALESCE(fat_disc, 0) AS d FROM ot_head WHERE id = ' . (int) $_GET['edit'])->fetch_assoc()['d'] ?? 0)
@@ -101,7 +102,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                     <?php
                                     if (isset($_GET['edit'])){
                                         $id = intval($_GET['edit']);
-                                        $sqldet = "SELECT fd.*, m.iname as item_name, m.barcode, m.price1, m.price2, m.price3, m.market_price
+                                        $sqldet = "SELECT fd.*, m.iname as item_name, m.barcode, m.price1, m.price2, m.price3, m.market_price, m.cost_price as item_cost_price
                                                   FROM fat_details fd 
                                                   LEFT JOIN myitems m ON m.id = fd.item_id 
                                                   WHERE fd.pro_id = $id AND fd.isdeleted = 0";
@@ -119,14 +120,16 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                             if ($rowPrice3 <= 0) {
                                                 $rowPrice3 = floatval($rowdet['market_price'] ?? 0);
                                             }
+                                            $rowCost = floatval($rowdet['item_cost_price'] ?? 0) * $u_val;
                                     ?>
-                                        <tr class="item-card-order" data-itemid="<?= htmlspecialchars($barcode) ?>" data-price1="<?= floatval($rowdet['price1'] ?? $price) ?>" data-price2="<?= floatval($rowdet['price2'] ?? 0) ?>" data-price3="<?= $rowPrice3 ?>">
+                                        <tr class="item-card-order" data-itemid="<?= htmlspecialchars($barcode) ?>" data-price1="<?= floatval($rowdet['price1'] ?? $price) ?>" data-price2="<?= floatval($rowdet['price2'] ?? 0) ?>" data-price3="<?= $rowPrice3 ?>" data-cost="<?= $rowCost ?>">
                                             <td class="text-center fw-bold text-muted"><?= $x ?></td>
                                             <td>
                                                 <input type="hidden" value='<?= $rowdet['item_id'] ?>' name="itmname[]">
                                                 <input type="hidden" class="barcode" value="<?= htmlspecialchars($barcode) ?>">
                                                 <input type="hidden" name="u_val[]" value="<?= $u_val ?>">
                                                 <span class="fw-bold fs-6"><?= htmlspecialchars($item_name) ?></span>
+                                                <span class="badge bg-danger ms-1 below-cost-badge d-none" title="سعر البيع أقل من سعر التكلفة">أقل من التكلفة</span>
                                             </td>
                                             <td class="text-center unit-cell fw-bold text-primary"><?= htmlspecialchars(kody_pos_unit_label($conn, (int) $rowdet['item_id'], $u_val)) ?></td>
                                             <td>
@@ -183,7 +186,17 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                         </small>
                                         <h2 class="mb-0 text-success fw-bolder" id="net_display" style="font-size: 2.5rem;">0.00</h2>
                                     </div>
+                                    <?php if ($canPosProfit): ?>
+                                    <div class="d-flex flex-column align-items-end gap-1">
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input" type="checkbox" id="toggle_invoice_profit">
+                                            <label class="form-check-label small fw-bold text-muted" for="toggle_invoice_profit">إظهار الربح</label>
+                                        </div>
+                                        <span id="invoice_profit_display" class="badge bg-info text-dark fs-6 d-none">الربح: 0.00</span>
+                                    </div>
+                                    <?php else: ?>
                                     <span class="fs-4 text-success fw-bold"> </span>
+                                    <?php endif; ?>
                                     
                                     <input type="hidden" name="headtotal" id="total" value="0.00">
                                     <input type="hidden" name="headnet" id="net_val" value="0.00">
@@ -324,6 +337,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                         <div id="cashierTouchGrid" class="cashier-touch-grid">
                             <?php
                             $cashierUnitsSql = "SELECT m.id, m.iname, m.barcode AS item_barcode, m.market_price,
+                                                       COALESCE(NULLIF(iu.cost_price, 0), m.cost_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS cost_price,
                                                        iu.unit_barcode, iu.u_val, iu.price1, iu.price2, iu.price3,
                                                        COALESCE(u.uname, '') AS unit_name
                                                 FROM item_units iu
@@ -352,6 +366,7 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                         'price1' => (float) ($cu['price1'] ?? 0),
                                         'price2' => (float) ($cu['price2'] ?? 0),
                                         'price3' => $price3,
+                                        'cost_price' => (float) ($cu['cost_price'] ?? 0),
                                         'price' => (float) ($cu['price1'] ?? 0),
                                         'u_val' => (float) ($cu['u_val'] ?? 1),
                                         'unit_name' => (string) ($cu['unit_name'] ?? ''),
@@ -664,5 +679,5 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
-<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount]) ?>;</script>
+<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount, 'profit' => $canPosProfit]) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

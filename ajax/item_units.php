@@ -14,7 +14,8 @@ if ($itemId < 1) {
 $stmt = $conn->prepare(
     "SELECT iu.id, iu.unit_id, COALESCE(u.uname, '') AS unit_name, iu.u_val,
             COALESCE(NULLIF(iu.unit_barcode, ''), m.barcode) AS barcode,
-            iu.price1, iu.price2, iu.price3, m.market_price
+            iu.price1, iu.price2, iu.price3, m.market_price,
+            COALESCE(NULLIF(iu.cost_price, 0), m.cost_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS cost_price
      FROM item_units iu
      INNER JOIN myitems m ON m.id = iu.item_id AND m.isdeleted = 0
      LEFT JOIN myunits u ON u.id = iu.unit_id
@@ -53,6 +54,7 @@ while ($row = $res->fetch_assoc()) {
         'price1' => (float) $row['price1'],
         'price2' => (float) $row['price2'],
         'price3' => $price3,
+        'cost_price' => (float) ($row['cost_price'] ?? 0),
     ];
 }
 $stmt->close();

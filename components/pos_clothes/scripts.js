@@ -1058,6 +1058,20 @@ function submitPOS(action) {
         });
         return false;
     }
+
+    const invalidRowIdx = selectedItems.findIndex(item => {
+        const q = parseFloat(item.qty);
+        return isNaN(q) || q <= 0;
+    });
+    if (invalidRowIdx !== -1) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'تنبيه',
+            text: 'الكمية في الصف رقم ' + (invalidRowIdx + 1) + ' لا يمكن أن تكون صفراً أو فارغة',
+            confirmButtonText: 'حسناً'
+        });
+        return false;
+    }
     
     const clientId = document.querySelector('select[name="acc2_id"]')?.value;
     if (!clientId) {
