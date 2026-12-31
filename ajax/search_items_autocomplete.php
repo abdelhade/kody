@@ -9,8 +9,12 @@ $term = isset($_GET['term']) ? trim((string) $_GET['term']) : '';
 $items = [];
 
 if ($term !== '') {
+    $storeId = isset($_GET['store_id']) ? (int) $_GET['store_id'] : 0;
     $exact = kody_pos_lookup_barcode($conn, $term);
     if ($exact !== null) {
+        if ($storeId > 0) {
+            $exact['store_qty'] = kody_pos_store_qty($conn, (int) $exact['id'], $storeId);
+        }
         $items[] = [
             'id' => $exact['id'],
             'label' => $exact['name'] . ' (' . ($exact['barcode'] ?: $exact['id']) . ') - ' . $exact['price'] . '  ',
@@ -39,6 +43,9 @@ if ($term !== '') {
         $result = $stmt->get_result();
         while ($row = $result->fetch_assoc()) {
             $row = kody_pos_with_unit_label($conn, kody_pos_normalize_lookup_row($row, false));
+            if ($storeId > 0) {
+                $row['store_qty'] = kody_pos_store_qty($conn, (int) $row['id'], $storeId);
+            }
             $exists = false;
             foreach ($items as $it) {
                 if ((string) $it['id'] === (string) $row['id']) {

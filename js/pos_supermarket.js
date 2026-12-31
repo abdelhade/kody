@@ -67,7 +67,7 @@ $(document).ready(function() {
                 $.ajax({
                     url: 'ajax/search_items_autocomplete.php',
                     method: 'GET',
-                    data: { term: query },
+                    data: { term: query, store_id: $('select[name="store_id"]').val() || 0 },
                     success: function(response) {
                         try {
                             let items = typeof response === 'string' ? JSON.parse(response) : response;
@@ -106,7 +106,7 @@ $(document).ready(function() {
                     url: 'ajax/search_items_autocomplete.php',
                     method: 'GET',
                     dataType: 'json',
-                    data: { term: request.term },
+                    data: { term: request.term, store_id: $('select[name="store_id"]').val() || 0 },
                     success: function(data) {
                         response(data);
                     }
@@ -642,7 +642,7 @@ $(document).ready(function() {
         $.ajax({
             url: 'ajax/search_item_supermarket.php',
             method: 'POST',
-            data: { barcode: barcode },
+            data: { barcode: barcode, store_id: $('select[name="store_id"]').val() || 0 },
             success: function(response) {
                 try {
                     let data = typeof response === 'string' ? JSON.parse(response) : response;
@@ -682,9 +682,14 @@ $(document).ready(function() {
             let rowCount = table.find('tr').length + 1;
             let linePrice = priceFromItem(item);
             let subtotal = qtyToAdd * linePrice;
+            let hasStoreQty = item.store_qty !== undefined && item.store_qty !== null && item.store_qty !== '';
+            let storeQtyVal = hasStoreQty ? parseFloat(item.store_qty) : null;
+            let negStockHtml = (storeQtyVal !== null && !isNaN(storeQtyVal) && storeQtyVal < 0)
+                ? `<span class="badge bg-warning text-dark ms-1 neg-stock-badge" title="رصيد الصنف في المخزن أقل من الصفر">رصيد المخزن سالب (${parseFloat(storeQtyVal.toFixed(3))})</span>`
+                : `<span class="badge bg-warning text-dark ms-1 neg-stock-badge d-none" title="رصيد الصنف في المخزن أقل من الصفر"></span>`;
             
             let html = `
-                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}">
+                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}" data-store-qty="${hasStoreQty ? storeQtyVal : ''}">
                     <td class="text-center fw-bold text-muted">${rowCount}</td>
                     <td>
                         <input type="hidden" value='${item.id}' name="itmname[]">
@@ -692,6 +697,7 @@ $(document).ready(function() {
                         <input type="hidden" name="u_val[]" value="${item.u_val || 1}">
                         <span class="fw-bold fs-6">${item.name}</span>
                         <span class="badge bg-danger ms-1 below-cost-badge d-none" title="سعر البيع أقل من سعر التكلفة">أقل من التكلفة</span>
+                        ${negStockHtml}
                     </td>
                     <td class="text-center unit-cell fw-bold text-primary">${item.unit_label || item.unit_name || ''}</td>
                     <td>

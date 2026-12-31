@@ -336,3 +336,27 @@ function kody_pos_normalize_lookup_row(array $row, bool $fromUnit): array
         'unit_name' => $row['unit_name'] ?? '',
     ];
 }
+
+/**
+ * رصيد الصنف الحالي في مخزن معيّن (بالوحدة الأساسية).
+ */
+function kody_pos_store_qty(mysqli $conn, int $itemId, int $storeId): float
+{
+    if ($itemId < 1 || $storeId < 1) {
+        return 0.0;
+    }
+    $stmt = $conn->prepare(
+        "SELECT COALESCE(SUM(qty_in) - SUM(qty_out), 0) AS qty
+         FROM fat_details
+         WHERE item_id = ? AND det_store = ? AND isdeleted = 0"
+    );
+    if (!$stmt) {
+        return 0.0;
+    }
+    $stmt->bind_param('ii', $itemId, $storeId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    return (float) ($row['qty'] ?? 0);
+}
