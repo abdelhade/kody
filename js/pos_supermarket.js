@@ -684,9 +684,17 @@ $(document).ready(function() {
             let subtotal = qtyToAdd * linePrice;
             let hasStoreQty = item.store_qty !== undefined && item.store_qty !== null && item.store_qty !== '';
             let storeQtyVal = hasStoreQty ? parseFloat(item.store_qty) : null;
-            let negStockHtml = (storeQtyVal !== null && !isNaN(storeQtyVal) && storeQtyVal < 0)
-                ? `<span class="badge bg-warning text-dark ms-1 neg-stock-badge" title="رصيد الصنف في المخزن أقل من الصفر">رصيد المخزن سالب (${parseFloat(storeQtyVal.toFixed(3))})</span>`
-                : `<span class="badge bg-warning text-dark ms-1 neg-stock-badge d-none" title="رصيد الصنف في المخزن أقل من الصفر"></span>`;
+            let stockBadgeHtml = '';
+            if (storeQtyVal !== null && !isNaN(storeQtyVal)) {
+                if (storeQtyVal < -0.0005) {
+                    stockBadgeHtml = `<span class="badge bg-warning text-dark ms-1 neg-stock-badge" title="رصيد الصنف في المخزن أقل من الصفر">رصيد المخزن سالب (${parseFloat(storeQtyVal.toFixed(3))})</span>`;
+                } else if (storeQtyVal <= 0.0005) {
+                    stockBadgeHtml = `<span class="badge bg-warning text-dark ms-1 zero-stock-badge" title="رصيد الصنف في المخزن صفر">المخزون مصفر</span>`;
+                }
+            }
+            if (!stockBadgeHtml) {
+                stockBadgeHtml = `<span class="badge bg-warning text-dark ms-1 neg-stock-badge d-none" title="رصيد الصنف في المخزن أقل من الصفر"></span>`;
+            }
             
             let html = `
                 <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}" data-store-qty="${hasStoreQty ? storeQtyVal : ''}">
@@ -697,7 +705,7 @@ $(document).ready(function() {
                         <input type="hidden" name="u_val[]" value="${item.u_val || 1}">
                         <span class="fw-bold fs-6">${item.name}</span>
                         <span class="badge bg-danger ms-1 below-cost-badge d-none" title="سعر البيع أقل من سعر التكلفة">أقل من التكلفة</span>
-                        ${negStockHtml}
+                        ${stockBadgeHtml}
                     </td>
                     <td class="text-center unit-cell fw-bold text-primary">${item.unit_label || item.unit_name || ''}</td>
                     <td>

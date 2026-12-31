@@ -236,12 +236,16 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                     <?php
                                     $resstore = $conn->query("SELECT * FROM `acc_head` WHERE is_stock =1 AND isdeleted = 0;");
                                     $first = true;
+                                    $selectedStoreId = 0;
                                     while ($rowstore = $resstore->fetch_assoc()) { 
                                         $selected = '';
                                         if($rowstg['def_pos_store'] == $rowstore['id']){ $selected = "selected"; } 
                                         elseif ($first && empty($rowstg['def_pos_store'])) { $selected = "selected"; }
                                         $first = false;
                                         if (($selected = UserDefaults::pick($conn, 'store', $rowstore['id'], $selected, !isset($_GET['edit']))) === null) continue;
+                                        if ($selected === 'selected' || $selectedStoreId === 0) {
+                                            $selectedStoreId = (int) $rowstore['id'];
+                                        }
                                     ?>
                                     <option <?= $selected ?> value="<?= $rowstore['id'] ?>"><?= $rowstore['aname'] ?></option>
                                     <?php } ?>
@@ -372,6 +376,9 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
                                         'unit_name' => (string) ($cu['unit_name'] ?? ''),
                                         'unit_label' => (string) ($cu['unit_name'] ?? ''),
                                     ];
+                                    if ($selectedStoreId > 0) {
+                                        $touchItem['store_qty'] = kody_pos_store_qty($conn, (int) $cu['id'], $selectedStoreId);
+                                    }
                                     $label = htmlspecialchars($cu['iname'], ENT_QUOTES, 'UTF-8');
                                     $unitLabel = trim((string) $cu['unit_name']);
                                     $priceLabel = number_format((float) $touchItem['price1'], 2);
