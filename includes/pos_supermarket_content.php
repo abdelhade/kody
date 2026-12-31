@@ -10,10 +10,11 @@ $lineEdit = InvoiceProcessor::lineEditFlags($conn, InvoiceProcessor::INVOICE_TYP
 
 $isPosEdit = isset($_GET['edit']);
 // الأزرار تتلف بنفس صلاحية الملف اللي بيفتحه (rbac_routes.php)
-$canPosReturn  = !$isPosEdit && Can::check('pos.return');
-$canPosCredit  = Can::check('pos.credit_sale');
-$canPosDiscount = Can::check('pos.discount');
-$canPosProfit  = Can::check('pos.view_profit');
+$canPosReturn    = !$isPosEdit && Can::check('pos.return');
+$canPosCredit    = Can::check('pos.credit_sale');
+$canPosDiscount  = Can::check('pos.discount');
+$canPosProfit    = Can::check('pos.view_profit');
+$canSellNegative = Can::check('stock.sell_negative');
 // خصم الفاتورة المحفوظ (تعديل فاتورة قديمة) — يفضل محفوظ حتى لو المستخدم معندوش صلاحية الخصم
 $savedHeadDisc = ($isPosEdit && isset($_GET['edit']))
     ? (float) ($conn->query('SELECT COALESCE(fat_disc, 0) AS d FROM ot_head WHERE id = ' . (int) $_GET['edit'])->fetch_assoc()['d'] ?? 0)
@@ -686,5 +687,5 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
-<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount, 'profit' => $canPosProfit]) ?>;</script>
+<script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount, 'profit' => $canPosProfit, 'sell_negative' => $canSellNegative]) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

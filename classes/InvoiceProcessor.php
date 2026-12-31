@@ -2769,6 +2769,7 @@ class InvoiceProcessor {
         ], true);
 
         $rowNo = 0;
+        $usedStockByItem = [];
         foreach ($names as $index => $itemId) {
             if ($itemId === '' || $itemId === null) {
                 continue;
@@ -2806,10 +2807,12 @@ class InvoiceProcessor {
                     }
                 }
 
-                $needed = $proTybe === self::INVOICE_TYPES['STORE_TRANSFER'] ? $baseQty : $qty;
-                if ($available < $needed) {
+                $itemKey = (string) $itemId;
+                $totalNeeded = ($usedStockByItem[$itemKey] ?? 0.0) + $baseQty;
+                $usedStockByItem[$itemKey] = $totalNeeded;
+                if ($available + 0.0000001 < $totalNeeded) {
                     $label = $proTybe === self::INVOICE_TYPES['STORE_TRANSFER'] ? 'الكمية المحوّلة' : 'الكمية المباعة';
-                    $errors[] = 'سطر ' . $rowNo . ': ' . $label . ' (' . $needed . ') أكبر من رصيد المخزن المصدر (' . $available . ')';
+                    $errors[] = 'سطر ' . $rowNo . ': ' . $label . ' (' . $totalNeeded . ') أكبر من رصيد المخزن المصدر (' . $available . ')';
                 }
             }
         }

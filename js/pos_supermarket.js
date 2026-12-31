@@ -668,22 +668,67 @@ $(document).ready(function() {
         });
     }
 
+    function getItemUsedBaseQty(itemId, excludeRow) {
+        let total = 0;
+        $('#itemData tr.item-card-order').each(function() {
+            if (excludeRow && this === excludeRow[0]) return;
+            const rid = $(this).find('input[name="itmname[]"]').val();
+            if (String(rid) === String(itemId)) {
+                const q = parseFloat($(this).find('.quantityInput').val()) || 0;
+                const uv = parseFloat($(this).find('input[name="u_val[]"]').val()) || 1;
+                total += q * (uv > 0 ? uv : 1);
+            }
+        });
+        return total;
+    }
+
+    function warnNegativeStock(itemName, needed, available) {
+        const fmt = n => parseFloat(Number(n).toFixed(3));
+        return Swal.fire({
+            icon: 'warning',
+            title: 'رصيد المخزن لا يكفي',
+            text: `الصنف "${itemName}" — الكمية المطلوبة (${fmt(needed)}) أكبر من الرصيد المتاح في المخزن (${fmt(available)})`,
+            confirmButtonText: 'حسناً'
+        });
+    }
+
     function addItemToTable(item, qtyToAdd) {
         let table = $('#itemData');
         let existingRow = table.find(`tr[data-itemid="${item.barcode}"]`);
+        const preventNeg = !POS_PERMS.sell_negative && !isReturnMode();
+        const itemUVal = parseFloat(item.u_val) > 0 ? parseFloat(item.u_val) : 1;
 
         if (existingRow.length > 0) {
             let qtyInput = existingRow.find('.quantityInput');
             let newQty = parseFloat(qtyInput.val()) + qtyToAdd;
+            if (preventNeg) {
+                const rawStoreQty = existingRow.attr('data-store-qty');
+                if (rawStoreQty !== undefined && rawStoreQty !== '') {
+                    const available = parseFloat(rawStoreQty);
+                    const rowUv = parseFloat(existingRow.find('input[name="u_val[]"]').val()) || 1;
+                    const needed = getItemUsedBaseQty(item.id, existingRow) + (newQty * (rowUv > 0 ? rowUv : 1));
+                    if (!isNaN(available) && needed > available + 0.0000001) {
+                        warnNegativeStock(item.name, needed, available);
+                        return;
+                    }
+                }
+            }
             qtyInput.val(newQty.toFixed(3)); // allow 3 decimals for weights
             recalcRow(existingRow);
             updateTotal();
         } else {
+            let hasStoreQty = item.store_qty !== undefined && item.store_qty !== null && item.store_qty !== '';
+            let storeQtyVal = hasStoreQty ? parseFloat(item.store_qty) : null;
+            if (preventNeg && storeQtyVal !== null && !isNaN(storeQtyVal)) {
+                const needed = getItemUsedBaseQty(item.id, null) + (qtyToAdd * itemUVal);
+                if (needed > storeQtyVal + 0.0000001) {
+                    warnNegativeStock(item.name, needed, storeQtyVal);
+                    return;
+                }
+            }
             let rowCount = table.find('tr').length + 1;
             let linePrice = priceFromItem(item);
             let subtotal = qtyToAdd * linePrice;
-            let hasStoreQty = item.store_qty !== undefined && item.store_qty !== null && item.store_qty !== '';
-            let storeQtyVal = hasStoreQty ? parseFloat(item.store_qty) : null;
             let stockBadgeHtml = '';
             if (storeQtyVal !== null && !isNaN(storeQtyVal)) {
                 if (storeQtyVal < -0.0005) {
@@ -1000,9 +1045,37 @@ $(document).ready(function() {
             return false;
         }
 
+        const ret = isReturnMode();
+        if (!POS_PERMS.sell_negative && !ret) {
+            const usedByItem = {};
+            let negStockErr = null;
+            $('#itemData tr.item-card-order').each(function() {
+                const $row = $(this);
+                const rawStoreQty = $row.attr('data-store-qty');
+                if (rawStoreQty === undefined || rawStoreQty === '') return;
+                const available = parseFloat(rawStoreQty);
+                if (isNaN(available)) return;
+                const itemId = String($row.find('input[name="itmname[]"]').val() || '');
+                const qty = parseFloat($row.find('.quantityInput').val()) || 0;
+                const uv = parseFloat($row.find('input[name="u_val[]"]').val()) || 1;
+                const totalNeeded = (usedByItem[itemId] || 0) + (qty * (uv > 0 ? uv : 1));
+                usedByItem[itemId] = totalNeeded;
+                if (totalNeeded > available + 0.0000001) {
+                    const itemName = $row.find('td').eq(1).find('span.fw-bold').first().text().trim() || 'الصنف';
+                    negStockErr = { $input: $row.find('.quantityInput'), name: itemName, needed: totalNeeded, available: available };
+                    return false;
+                }
+            });
+            if (negStockErr) {
+                warnNegativeStock(negStockErr.name, negStockErr.needed, negStockErr.available).then(() => {
+                    negStockErr.$input.focus().select();
+                });
+                return false;
+            }
+        }
+
         const form = document.getElementById('posForm');
         
-        const ret = isReturnMode();
         const mode = currentPayMode();
         const client = selectedClient();
         const paidCash = getPaidCash();
