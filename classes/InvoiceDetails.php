@@ -236,10 +236,21 @@ class InvoiceDetails extends InvoiceElementBase
         font-weight: 600;
         white-space: nowrap;
     }
+    .invoice-warn-price {
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+    }
+    .price-below-warn {
+        color: #dc2626 !important;
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+        font-weight: 700 !important;
+    }
 </style>
 <script>
 window.SHOW_PROFIT_COLS = <?php echo $showProfit ? 'true' : 'false'; ?>;
 window.INVOICE_LINE_EDIT = <?php echo json_encode($this->lineEdit()); ?>;
+window.INVOICE_PRICE_GUARD = <?php echo json_encode($this->conn ? InvoiceProcessor::sellPriceGuardFlags($this->conn, (int) $this->invoiceType) : ['warn_cost' => false, 'block_cost' => false, 'warn_last' => false, 'block_last' => false]); ?>;
 window.BARCODE_PRINT_MODE = <?php echo $isBarcodePrint ? 'true' : 'false'; ?>;
 window.INVOICE_AUTO_NEW_ITEM = <?php echo Can::check('items.auto_invoice') ? 'true' : 'false'; ?>;
 window.INVOICE_UNITS = <?php echo json_encode($this->units, JSON_UNESCAPED_UNICODE); ?>;
@@ -335,6 +346,14 @@ window.applyUnitItemInfo = function(data, unit, $row) {
     $('#storemdtime').text(data.mdtime || '');
     $('#cost_price').text(window.formatInvoiceMoney(cost));
     $('#last_price').text(window.formatInvoiceMoney(last));
+
+    if ($row && $row.length) {
+        $row.attr('data-base-cost', parseFloat(data.cost_price) || 0);
+        $row.attr('data-base-last-price', parseFloat(data.last_price) || 0);
+        if (typeof window.paintSalesPriceGuardRow === 'function') {
+            window.paintSalesPriceGuardRow($row);
+        }
+    }
 
     window.calculateItemProfit(data, unit, $row);
 };

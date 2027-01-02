@@ -681,11 +681,18 @@ $canAddPosClient = !$isPosEdit && !$clientLocked && Can::canVisit('ajax/add_clie
     .supermarket-invoice-meta .select2-container .select2-selection__rendered { line-height: 29px; }
     .supermarket-invoice-meta .select2-container .select2-selection__arrow { height: 29px; }
     .select2-container--open .select2-dropdown { z-index: 1060; }
+    .price-below-warn {
+        color: #dc2626 !important;
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+        font-weight: 700 !important;
+    }
 </style>
 <script src="plugins/select2/js/select2.full.min.js"></script>
 <script src="plugins/select2/js/i18n/ar.js"></script>
 <script src="js/pos_config_loader.js?v=<?= time() ?>"></script>
 <script src="js/invoice_price_list.js?v=<?= time() ?>"></script>
 <script>window.KODY_LINE_EDIT = <?= json_encode($lineEdit) ?>;</script>
+<script>window.KODY_PRICE_GUARD = <?= json_encode(InvoiceProcessor::sellPriceGuardFlags($conn, InvoiceProcessor::INVOICE_TYPES['POS'])) ?>;</script>
 <script>window.KODY_POS_PERMS = <?= json_encode(['credit' => $canPosCredit, 'return' => $canPosReturn, 'discount' => $canPosDiscount, 'profit' => $canPosProfit, 'sell_negative' => $canSellNegative]) ?>;</script>
 <script src="js/pos_supermarket.js?v=<?= time() ?>"></script>

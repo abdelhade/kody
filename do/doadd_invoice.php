@@ -330,7 +330,8 @@ $lineErrors = $isBarcodePrintDoc
     ? []
     : array_merge(
         InvoiceProcessor::validateInvoiceLines($pro_tybe, $_POST, $conn, $store_id, $prevent_negative_stock),
-        InvoiceProcessor::validateLinePrices($conn, $pro_tybe, $_POST, $rowstg ?? [], $edit_id_early)
+        InvoiceProcessor::validateLinePrices($conn, $pro_tybe, $_POST, $rowstg ?? [], $edit_id_early),
+        InvoiceProcessor::validateBelowCostPrices($conn, $pro_tybe, $_POST)
     );
 if ($lineErrors) {
     invoice_fail(implode(' — ', $lineErrors));

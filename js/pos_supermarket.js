@@ -742,7 +742,7 @@ $(document).ready(function() {
             }
             
             let html = `
-                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}" data-store-qty="${hasStoreQty ? storeQtyVal : ''}">
+                <tr class="item-card-order" data-itemid="${item.barcode}" data-price1="${parseFloat(item.price1 != null ? item.price1 : item.price) || 0}" data-price2="${parseFloat(item.price2) || 0}" data-price3="${parseFloat(item.price3) || 0}" data-cost="${parseFloat(item.cost_price) || 0}" data-last-price="${parseFloat(item.last_price) || 0}" data-store-qty="${hasStoreQty ? storeQtyVal : ''}">
                     <td class="text-center fw-bold text-muted">${rowCount}</td>
                     <td>
                         <input type="hidden" value='${item.id}' name="itmname[]">
@@ -781,6 +781,7 @@ $(document).ready(function() {
             table.prepend(html); // add to top
             const $newRow = table.find('tr.item-card-order').first();
             updateBelowCostBadge($newRow);
+            paintPosPriceGuardRow($newRow);
             updateTotal();
             initUnitSelect($newRow);
         }
@@ -1021,10 +1022,77 @@ $(document).ready(function() {
     $('#lastInvoicesModal').on('show.bs.modal', loadLastInvoices);
     $('#btnReloadLastInvoices').on('click', loadLastInvoices);
 
+    function paintPosPriceGuardRow($row) {
+        if (!$row || !$row.length) return [];
+        const priceGuard = window.KODY_PRICE_GUARD || {};
+        const $priceInput = $row.find('.priceInput');
+        const isPosReturnMode = ($('#pos_return').val() === '1') || (typeof isReturnMode !== 'undefined' && isReturnMode);
+        if (isPosReturnMode || (!priceGuard.warn_cost && !priceGuard.block_cost && !priceGuard.warn_last && !priceGuard.block_last)) {
+            $priceInput.removeClass('price-below-warn');
+            if ($priceInput.attr('data-price-guard-hint')) {
+                $priceInput.removeAttr('title data-price-guard-hint');
+            }
+            return [];
+        }
+        const name = $.trim($row.find('.item-name, td:eq(1)').first().text()) || 'صنف';
+        const qty = parseFloat($row.find('input[name="itmqty[]"]').val()) || 0;
+        const price = parseFloat($priceInput.val()) || 0;
+        const disc = Math.max(0, parseFloat($row.find('input[name="itmdisc[]"]').val()) || 0);
+        const effectivePrice = qty > 0 ? (price - (disc / qty)) : price;
+        const unitCost = parseFloat($row.attr('data-cost')) || 0;
+        const unitLast = parseFloat($row.attr('data-last-price')) || 0;
+
+        const blocks = [];
+        const hints = [];
+        if (unitCost > 0 && effectivePrice < unitCost - 0.0001) {
+            if (priceGuard.block_cost) {
+                blocks.push('الصنف "' + name + '" سعر البيع أقل من سعر التكلفة (' + unitCost.toFixed(2) + ')');
+                hints.push('ممنوع: أقل من سعر التكلفة (' + unitCost.toFixed(2) + ')');
+            } else if (priceGuard.warn_cost) {
+                hints.push('تنبيه: أقل من سعر التكلفة (' + unitCost.toFixed(2) + ')');
+            }
+        }
+        if (unitLast > 0 && effectivePrice < unitLast - 0.0001) {
+            if (priceGuard.block_last) {
+                blocks.push('الصنف "' + name + '" سعر البيع أقل من سعر الشراء الأخير (' + unitLast.toFixed(2) + ')');
+                hints.push('ممنوع: أقل من سعر الشراء الأخير (' + unitLast.toFixed(2) + ')');
+            } else if (priceGuard.warn_last) {
+                hints.push('تنبيه: أقل من سعر الشراء الأخير (' + unitLast.toFixed(2) + ')');
+            }
+        }
+
+        if (hints.length) {
+            $priceInput.addClass('price-below-warn').attr('title', hints.join(' | ')).attr('data-price-guard-hint', '1');
+        } else {
+            $priceInput.removeClass('price-below-warn');
+            if ($priceInput.attr('data-price-guard-hint')) {
+                $priceInput.removeAttr('title data-price-guard-hint');
+            }
+        }
+        return blocks;
+    }
+
+    $(document).on('input change', '.item-card-order .priceInput, .item-card-order .qtyInput, .item-card-order .lineDiscInput, .item-card-order .subtotal', function() {
+        paintPosPriceGuardRow($(this).closest('.item-card-order'));
+    });
+
     // Submit Logic overrides
     window.submitSupermarketPOS = function(action) {
         if ($('.item-card-order').length === 0) {
             Swal.fire('تنبيه', 'الفاتورة فارغة', 'warning');
+            return false;
+        }
+
+        const blocks = [];
+        $('.item-card-order').each(function() {
+            const rowBlocks = paintPosPriceGuardRow($(this));
+            if (rowBlocks.length) {
+                blocks.push.apply(blocks, rowBlocks);
+            }
+        });
+        if (blocks.length) {
+            const html = blocks.map(function(t) { return '<div style="text-align:right;margin:4px 0;">' + $('<div>').text(t).html() + '</div>'; }).join('');
+            Swal.fire({ title: 'غير مسموح بالبيع', html: html, icon: 'error', type: 'error', confirmButtonText: 'حسناً' });
             return false;
         }
 

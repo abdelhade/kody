@@ -24,7 +24,7 @@ if ($term !== '') {
     }
 
     $words = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $nameSql = "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price,
+    $nameSql = "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price, last_price,
                 price1 AS price, 1 AS u_val, '' AS unit_name
          FROM myitems
          WHERE isdeleted = 0";

@@ -99,6 +99,10 @@ if ($paid_bank > 0 && $payment_bank_id <= 0) {
 if (!isset($_POST['itmname']) || !is_array($_POST['itmname']) || empty(array_filter($_POST['itmname']))) {
     die('خطأ: يجب إضافة صنف واحد على الأقل');
 }
+$belowCostErrors = InvoiceProcessor::validateBelowCostPrices($conn, (int) $pro_tybe, $_POST);
+if ($belowCostErrors) {
+    die(implode(' — ', $belowCostErrors));
+}
 
 try {
     $conn->begin_transaction();

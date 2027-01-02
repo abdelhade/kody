@@ -119,7 +119,7 @@ function kody_pos_lookup_barcode_raw(mysqli $conn, string $barcode): ?array
 function kody_pos_lookup_item_barcode(mysqli $conn, string $barcode): ?array
 {
     $stmt = $conn->prepare(
-        "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price,
+        "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price, last_price,
                 price1 AS price, 1 AS u_val, '' AS unit_name
          FROM myitems
          WHERE barcode = ? AND isdeleted = 0
@@ -153,6 +153,7 @@ function kody_pos_lookup_extra_barcode(mysqli $conn, string $barcode): ?array
                 COALESCE(iu.price3, m.price3) AS price3,
                 m.market_price,
                 COALESCE(NULLIF(iu.cost_price, 0), m.cost_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS cost_price,
+                (m.last_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS last_price,
                 COALESCE(iu.price1, m.price1) AS price,
                 COALESCE(iu.u_val, 1) AS u_val,
                 COALESCE(u.uname, '') AS unit_name,
@@ -224,6 +225,7 @@ function kody_pos_lookup_unit_barcode(mysqli $conn, string $barcode): ?array
         "SELECT iu.item_id AS id, m.iname AS name, iu.unit_barcode AS barcode,
                 iu.price1, iu.price2, iu.price3, m.market_price,
                 COALESCE(NULLIF(iu.cost_price, 0), m.cost_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS cost_price,
+                (m.last_price * COALESCE(NULLIF(iu.u_val, 0), 1)) AS last_price,
                 iu.price1 AS price,
                 iu.u_val, COALESCE(u.uname, '') AS unit_name, m.barcode AS item_barcode
          FROM item_units iu
@@ -263,7 +265,7 @@ function kody_pos_lookup_unit_barcode(mysqli $conn, string $barcode): ?array
 function kody_pos_lookup_item_code(mysqli $conn, string $code): ?array
 {
     $stmt = $conn->prepare(
-        "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price,
+        "SELECT id, iname AS name, barcode, price1, price2, price3, market_price, cost_price, last_price,
                 price1 AS price, 1 AS u_val, '' AS unit_name
          FROM myitems
          WHERE code = ? AND isdeleted = 0
@@ -331,6 +333,7 @@ function kody_pos_normalize_lookup_row(array $row, bool $fromUnit): array
         'price3' => $fromUnit ? ($row['price3'] ?? 0) : $price3,
         'market_price' => $row['market_price'] ?? 0,
         'cost_price' => (float) ($row['cost_price'] ?? 0),
+        'last_price' => (float) ($row['last_price'] ?? 0),
         'price' => $row['price'] ?? ($row['price1'] ?? 0),
         'u_val' => $row['u_val'] ?? 1,
         'unit_name' => $row['unit_name'] ?? '',

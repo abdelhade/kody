@@ -836,6 +836,87 @@ function calcProfitPct(row) {
                 pendingSubmit = this.value || 'save';
             });
 
+            window.paintSalesPriceGuardRow = function($row) {
+                if (!$row || !$row.length) return { blocks: [], warns: [] };
+                const guard = window.INVOICE_PRICE_GUARD || {};
+                const $priceInput = $row.find('.itmprice');
+                if (!guard.warn_cost && !guard.block_cost && !guard.warn_last && !guard.block_last) {
+                    $priceInput.removeClass('price-below-warn');
+                    if ($priceInput.attr('data-price-guard-hint')) {
+                        $priceInput.removeAttr('title data-price-guard-hint');
+                    }
+                    return { blocks: [], warns: [] };
+                }
+                const itemId = $row.find('input[name="itmname[]"]').val();
+                if (!itemId) {
+                    $priceInput.removeClass('price-below-warn');
+                    if ($priceInput.attr('data-price-guard-hint')) {
+                        $priceInput.removeAttr('title data-price-guard-hint');
+                    }
+                    return { blocks: [], warns: [] };
+                }
+                const cached = $row.data('itemInfo') || {};
+                const uVal = parseFloat($row.find('select[name="u_val[]"], input[name="u_val[]"]').val()) || 1;
+                const qty = parseFloat($row.find('.itmqty').val()) || 0;
+                const price = parseFloat($priceInput.val()) || 0;
+                const disc = Math.max(0, parseFloat($row.find('.itmdisc').val()) || 0);
+                const effectiveUnitPrice = qty > 0 ? (price - (disc / qty)) : price;
+                const effectiveBasePrice = effectiveUnitPrice / (uVal > 0 ? uVal : 1);
+
+                let baseCost = parseFloat($row.attr('data-base-cost'));
+                if (!(baseCost > 0)) baseCost = parseFloat(cached.cost_price) || 0;
+                let baseLast = parseFloat($row.attr('data-base-last-price'));
+                if (!(baseLast > 0)) baseLast = parseFloat(cached.last_price) || 0;
+
+                const name = $.trim($row.find('td').eq(1).find('p').text()) || cached.iname || ('صنف #' + itemId);
+                const blocks = [];
+                const hints = [];
+
+                if (baseCost > 0 && effectiveBasePrice < baseCost - 0.0001) {
+                    const minUnit = parseFloat((baseCost * uVal).toFixed(2));
+                    if (guard.block_cost) {
+                        blocks.push('الصنف "' + name + '" سعر البيع أقل من سعر التكلفة (' + minUnit + ')');
+                        hints.push('ممنوع: أقل من سعر التكلفة (' + minUnit + ')');
+                    } else if (guard.warn_cost) {
+                        hints.push('تنبيه: أقل من سعر التكلفة (' + minUnit + ')');
+                    }
+                }
+                if (baseLast > 0 && effectiveBasePrice < baseLast - 0.0001) {
+                    const minUnit = parseFloat((baseLast * uVal).toFixed(2));
+                    if (guard.block_last) {
+                        blocks.push('الصنف "' + name + '" سعر البيع أقل من سعر الشراء الأخير (' + minUnit + ')');
+                        hints.push('ممنوع: أقل من سعر الشراء الأخير (' + minUnit + ')');
+                    } else if (guard.warn_last) {
+                        hints.push('تنبيه: أقل من سعر الشراء الأخير (' + minUnit + ')');
+                    }
+                }
+
+                if (hints.length) {
+                    $priceInput.addClass('price-below-warn').attr('title', hints.join(' | ')).attr('data-price-guard-hint', '1');
+                } else {
+                    $priceInput.removeClass('price-below-warn');
+                    if ($priceInput.attr('data-price-guard-hint')) {
+                        $priceInput.removeAttr('title data-price-guard-hint');
+                    }
+                }
+                return { blocks: blocks, warns: hints };
+            };
+
+            function evaluateSalesPriceGuard() {
+                const blocks = [];
+                $('#itmrow tr').each(function() {
+                    const res = window.paintSalesPriceGuardRow($(this));
+                    if (res.blocks.length) {
+                        blocks.push.apply(blocks, res.blocks);
+                    }
+                });
+                return { blocks: blocks };
+            }
+
+            $(document).on('input change', '#itmrow .itmprice, #itmrow .itmqty, #itmrow .itmdisc, #itmrow .itmdisc_pct, #itmrow .itmval, #itmrow select[name="u_val[]"]', function() {
+                window.paintSalesPriceGuardRow($(this).closest('tr'));
+            });
+
             $('#myForm2').on('submit', function(event) {
                 const form = this;
 
@@ -865,9 +946,12 @@ function calcProfitPct(row) {
                             showCloseButton: true,
                             allowOutsideClick: true,
                             allowEscapeKey: true
+                        }).then(function() {
+                            invoiceValidationState.hasLineErrors = false;
+                            updateSubmitButtons();
+                            const $first = $('#itmrow .invoice-warn-qty, #itmrow .invoice-warn-price').first();
+                            if ($first.length) $first.focus().select();
                         });
-                        const $first = $('#itmrow .invoice-warn-qty, #itmrow .invoice-warn-price').first();
-                        if ($first.length) $first.focus().select();
                         return;
                     }
 
@@ -886,8 +970,28 @@ function calcProfitPct(row) {
                             showCloseButton: true,
                             allowOutsideClick: true,
                             allowEscapeKey: true
+                        }).then(function() {
+                            invoiceValidationState.hasEmptyItemsError = false;
+                            updateSubmitButtons();
+                            $('#itemSearchInput').focus();
                         });
-                        $('#itemSearchInput').focus();
+                        return;
+                    }
+                    const priceGuard = evaluateSalesPriceGuard();
+                    if (priceGuard.blocks.length) {
+                        event.preventDefault();
+                        formSubmitting = false;
+                        allowLeave = false;
+                        const html = priceGuard.blocks.map(function(text) {
+                            return '<div style="text-align:right;margin:4px 0;">' + $('<div>').text(text).html() + '</div>';
+                        }).join('');
+                        Swal.fire({
+                            type: 'error',
+                            title: 'غير مسموح بالبيع',
+                            html: html,
+                            confirmButtonText: 'حسناً',
+                            showCloseButton: true
+                        });
                         return;
                     }
                 }
@@ -936,6 +1040,10 @@ function calcProfitPct(row) {
                             showCloseButton: true,
                             allowOutsideClick: true,
                             allowEscapeKey: true
+                        }).then(function() {
+                            invoiceValidationState.hasServerError = false;
+                            invoiceValidationState.serverErrorMessage = '';
+                            updateSubmitButtons();
                         });
                         return;
                     }
@@ -967,6 +1075,8 @@ function calcProfitPct(row) {
                     invoiceValidationState.isSubmitting = false;
                     formSubmitting = false;
                     allowLeave = false;
+                    invoiceValidationState.hasServerError = true;
+                    invoiceValidationState.serverErrorMessage = 'فشل الاتصال بالخادم';
                     updateSubmitButtons();
                     Swal.fire({
                         type: 'error',
@@ -976,6 +1086,10 @@ function calcProfitPct(row) {
                         showCloseButton: true,
                         allowOutsideClick: true,
                         allowEscapeKey: true
+                    }).then(function() {
+                        invoiceValidationState.hasServerError = false;
+                        invoiceValidationState.serverErrorMessage = '';
+                        updateSubmitButtons();
                     });
                 });
             });

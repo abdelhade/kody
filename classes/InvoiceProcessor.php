@@ -2869,6 +2869,117 @@ class InvoiceProcessor {
         ], true);
     }
 
+    /** مستندات البيع الفعلية (بدون مردود المبيعات) */
+    public static function isSellingDocument(int $proTybe): bool
+    {
+        return in_array($proTybe, [
+            self::INVOICE_TYPES['SALES'],
+            self::INVOICE_TYPES['POS'],
+            self::INVOICE_TYPES['SALES_ORDER'],
+            self::INVOICE_TYPES['OFFER'],
+        ], true);
+    }
+
+    /**
+     * خيارات الدور للتنبيه/المنع عند البيع بأقل من سعر التكلفة أو سعر الشراء الأخير.
+     *
+     * @return array{warn_cost:bool,block_cost:bool,warn_last:bool,block_last:bool}
+     */
+    public static function sellPriceGuardFlags(mysqli $conn, int $proTybe): array
+    {
+        if (!self::isSellingDocument($proTybe)) {
+            return [
+                'warn_cost' => false,
+                'block_cost' => false,
+                'warn_last' => false,
+                'block_last' => false,
+            ];
+        }
+        $userId = self::actingUserId($proTybe);
+        return [
+            'warn_cost'  => Can::userCan($conn, $userId, 'sales.warn_below_cost'),
+            'block_cost' => Can::userCan($conn, $userId, 'sales.block_below_cost'),
+            'warn_last'  => Can::userCan($conn, $userId, 'sales.warn_below_last_price'),
+            'block_last' => Can::userCan($conn, $userId, 'sales.block_below_last_price'),
+        ];
+    }
+
+    /**
+     * التحقق على السيرفر من منع البيع بأقل من سعر التكلفة أو سعر الشراء الأخير حسب خيارات الدور.
+     *
+     * @return list<string>
+     */
+    public static function validateBelowCostPrices(mysqli $conn, int $proTybe, array $post): array
+    {
+        $flags = self::sellPriceGuardFlags($conn, $proTybe);
+        if (!$flags['block_cost'] && !$flags['block_last']) {
+            return [];
+        }
+        $names = $post['itmname'] ?? [];
+        if (!is_array($names) || !$names) {
+            return [];
+        }
+
+        $itemIds = [];
+        foreach ($names as $itm) {
+            $id = (int) $itm;
+            if ($id > 0) {
+                $itemIds[$id] = $id;
+            }
+        }
+        if (!$itemIds) {
+            return [];
+        }
+
+        $ids = array_values($itemIds);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $conn->prepare("SELECT id, iname, COALESCE(cost_price, 0) AS cost_price, COALESCE(last_price, 0) AS last_price FROM myitems WHERE id IN ($placeholders)");
+        if (!$stmt) {
+            return [];
+        }
+        $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $itemsMap = [];
+        while ($row = $res->fetch_assoc()) {
+            $itemsMap[(int) $row['id']] = [
+                'iname'      => (string) ($row['iname'] ?? ''),
+                'cost_price' => (float) ($row['cost_price'] ?? 0),
+                'last_price' => (float) ($row['last_price'] ?? 0),
+            ];
+        }
+        $stmt->close();
+
+        $errors = [];
+        foreach ($names as $idx => $itm) {
+            $itemId = (int) $itm;
+            if ($itemId <= 0 || !isset($itemsMap[$itemId])) {
+                continue;
+            }
+            $info = $itemsMap[$itemId];
+            $uVal = (float) ($post['u_val'][$idx] ?? 1);
+            if ($uVal <= 0) {
+                $uVal = 1.0;
+            }
+            $qty = (float) ($post['itmqty'][$idx] ?? 1);
+            $price = (float) ($post['itmprice'][$idx] ?? 0);
+            $disc = max(0.0, (float) ($post['itmdisc'][$idx] ?? 0));
+            $effectiveUnitPrice = $qty > 0 ? ($price - ($disc / $qty)) : $price;
+            $effectiveBasePrice = $effectiveUnitPrice / $uVal;
+
+            $label = $info['iname'] !== '' ? $info['iname'] : ('صنف #' . $itemId);
+            if ($flags['block_cost'] && $info['cost_price'] > 0 && $effectiveBasePrice < $info['cost_price'] - 0.0001) {
+                $minUnit = round($info['cost_price'] * $uVal, 2);
+                $errors[] = "لا يمكن بيع الصنف \"{$label}\" بسعر أقل من سعر التكلفة ({$minUnit})";
+            }
+            if ($flags['block_last'] && $info['last_price'] > 0 && $effectiveBasePrice < $info['last_price'] - 0.0001) {
+                $minUnit = round($info['last_price'] * $uVal, 2);
+                $errors[] = "لا يمكن بيع الصنف \"{$label}\" بسعر أقل من سعر الشراء الأخير ({$minUnit})";
+            }
+        }
+        return $errors;
+    }
+
     public static function isPurchaseSide(int $proTybe): bool
     {
         return in_array($proTybe, [
